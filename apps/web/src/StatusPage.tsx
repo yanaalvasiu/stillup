@@ -50,9 +50,9 @@ export default function StatusPage() {
   const status = data === null ? { dot: 'bg-neutral-300', headline: 'Status unavailable', note: 'Could not load the status. Try again shortly.' } : overall(items)
 
   return (
-    <div className="min-h-screen bg-[#f5f5f7] px-4 py-10">
-      <div className="mx-auto max-w-2xl rounded-2xl border border-neutral-200 bg-white px-5 pb-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
-        <header className="flex items-center border-b border-neutral-200 py-4">
+    <div className="min-h-screen bg-[#FAFAFA] px-4 py-10">
+      <div className="mx-auto max-w-[760px] rounded-[10px] border border-[#E5E7EB] bg-white px-5 pb-5">
+        <header className="flex items-center border-b border-[#E5E7EB] py-4">
           <h1 className="flex items-center gap-2 text-[15px] font-semibold tracking-tight text-neutral-900">
             <img src="/logo.png" alt="" className="size-6" />
             stillup status
@@ -62,7 +62,7 @@ export default function StatusPage() {
         <section aria-live="polite" className="pt-6">
           <div className="flex items-center gap-2.5">
             <span className={`size-2.5 shrink-0 rounded-full ${status.dot}`} aria-hidden="true" />
-            <h2 className="text-xl font-semibold tracking-tight text-neutral-900">{status.headline}</h2>
+            <h2 className="text-[24px] font-semibold leading-tight tracking-tight text-neutral-900">{status.headline}</h2>
           </div>
           <p className="mt-1.5 text-sm text-neutral-500">{status.note}</p>
           {data && <p className="text-sm text-neutral-500">Last checked just now</p>}
@@ -74,14 +74,14 @@ export default function StatusPage() {
               <h2 className="text-[15px] font-semibold text-neutral-900">Service status</h2>
               <span className="text-sm text-neutral-500">Last 90 days</span>
             </div>
-            <ul className="mt-3 divide-y divide-neutral-200 rounded-xl border border-neutral-200 px-4">
+            <ul className="mt-3 divide-y divide-[#E5E7EB] rounded-[10px] border border-[#E5E7EB] px-5">
               {items.map((c) => (
-                <li key={c.name} className="py-4">
+                <li key={c.name} className="py-5">
                   <div className="flex items-baseline justify-between gap-3">
-                    <span className="min-w-0 truncate text-sm text-neutral-900">{c.name}</span>
-                    <span className={`shrink-0 text-xs ${text[c.state]}`}>{label[c.state]}</span>
+                    <span className="min-w-0 truncate text-sm font-medium text-neutral-900">{c.name}</span>
+                    <span className={`shrink-0 text-xs font-normal ${text[c.state]}`}>{label[c.state]}</span>
                   </div>
-                  <div className="mt-3 flex h-7 gap-[2px]" role="img" aria-label={`${c.name}: last ${c.days.length} days`}>
+                  <div className="mt-3 flex h-[26px] gap-[2px]" role="img" aria-label={`${c.name}: last ${c.days.length} days`}>
                     {c.days.map((d) => (
                       <span
                         key={d.date}
@@ -114,7 +114,7 @@ export default function StatusPage() {
             <h2 className="text-[15px] font-semibold text-neutral-900">Active incidents</h2>
             <ul className="mt-3 flex flex-col gap-3">
               {incidents.map((i) => (
-                <li key={`${i.title}${i.started_at}`} className="rounded-xl border border-neutral-200 px-4 py-3.5">
+                <li key={`${i.title}${i.started_at}`} className="rounded-[10px] border border-[#E5E7EB] px-5 py-4">
                   <div className="text-xs font-medium text-red-500">{i.status === 'investigating' ? 'Investigating' : 'Acknowledged'}</div>
                   <div className="mt-1 text-[15px] font-semibold text-neutral-900">{i.title}</div>
                   <div className="mt-0.5 text-sm text-neutral-500">
@@ -126,7 +126,7 @@ export default function StatusPage() {
           </section>
         )}
 
-        <footer className="mt-8 border-t border-neutral-200 pt-4 text-center text-xs text-neutral-500">
+        <footer className="mt-8 border-t border-[#E5E7EB] pt-4 text-center text-xs text-neutral-500">
           Powered by <span className="font-semibold text-neutral-700">stillup</span>
           <p className="mt-1 text-neutral-400">Days with no data are never counted as uptime.</p>
         </footer>
