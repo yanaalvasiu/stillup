@@ -63,8 +63,11 @@ class ProbeQueue
             if ($run->status !== 'leased' || $run->attempt !== $d['attempt'] || $run->lease_expires_at < $now) {
                 return 'conflict';
             }
+            // Server-clamped time: the probe's clock can only place a result between its slot and now.
+            $clamped = CarbonImmutable::parse($d['observed_at'])->max($run->scheduled_at)->min($now);
             $check = MonitorCheck::create([
                 ...collect($d)->except('run_id')->all(),
+                'clamped_at' => $clamped,
                 'check_run_id' => $run->id,
                 'monitor_id' => $run->monitor_id,
                 'probe_id' => $probe->id,

@@ -45,6 +45,7 @@ Route::prefix('v1')->group(function () {
             Route::post('{monitor}/pause', [MonitorController::class, 'pause']);
             Route::post('{monitor}/resume', [MonitorController::class, 'resume']);
             Route::get('{monitor}/checks', [MonitorController::class, 'checks']);
+            Route::get('{monitor}/rollups', [MonitorController::class, 'rollups']);
         });
 
         Route::scopeBindings()->prefix('workspaces/{workspace}/incidents')->group(function () {

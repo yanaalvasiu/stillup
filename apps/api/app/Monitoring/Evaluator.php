@@ -32,7 +32,7 @@ class Evaluator
         if ($m->last_scheduled_at && $run->scheduled_at <= $m->last_scheduled_at) {
             return;
         }
-        $at = $check->observed_at->max($run->scheduled_at)->min($now);
+        $at = $check->clamped_at;
         $m->last_scheduled_at = $run->scheduled_at;
         $m->last_observed_at = $at;
 

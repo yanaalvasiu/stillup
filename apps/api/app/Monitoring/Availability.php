@@ -11,16 +11,19 @@ use Carbon\CarbonImmutable;
  * uptime = (known - downtime) / known. Only up/down observations count; each covers time until the
  * next one, at most 2x the interval. Everything else is unknown, except paused time, which is excluded.
  * No known time gives null, never 100%.
- * shortcut: loads every check in the window; use hourly/daily rollups when volume needs it.
+ * Uses the server-clamped time and scheduled runs only (confirmation retries are not samples).
+ * shortcut: loads every check in the window, so it only works while raw checks exist (see Rollups::RAW_DAYS);
+ * older windows must be read from monitor_rollups.
  */
 class Availability
 {
     public static function forMonitor(Monitor $m, CarbonImmutable $from, CarbonImmutable $to): array
     {
         $cap = 2 * $m->interval_seconds;
-        $obs = MonitorCheck::where('monitor_id', $m->id)->whereIn('outcome', ['up', 'down'])
-            ->where('observed_at', '>=', $from->subSeconds($cap))->where('observed_at', '<=', $to)
-            ->orderBy('observed_at')->pluck('observed_at')->map(fn ($t) => CarbonImmutable::instance($t)->getTimestamp())->all();
+        $obs = MonitorCheck::where('monitor_checks.monitor_id', $m->id)->whereIn('outcome', ['up', 'down'])
+            ->join('check_runs', 'check_runs.id', '=', 'monitor_checks.check_run_id')->where('check_runs.purpose', 'scheduled')
+            ->where('clamped_at', '>=', $from->subSeconds($cap))->where('clamped_at', '<=', $to)
+            ->orderBy('clamped_at')->pluck('clamped_at')->map(fn ($t) => CarbonImmutable::instance($t)->getTimestamp())->all();
         $events = MonitorStateEvent::where('monitor_id', $m->id)->where('effective_at', '<=', $to)
             ->orderBy('effective_at')->orderBy('id')->get(['new_state', 'effective_at']);
 

@@ -34,9 +34,11 @@ Only one unresolved (open or acknowledged) incident exists per monitor and condi
 
 ## Ordering and safety
 
+Each result also gets a server-clamped time (`clamped_at`): the probe's `observed_at` placed between the run's slot and the moment we stored it. Availability, rollups and state changes use it, never the raw `observed_at`.
+
 Results are applied in the order of the run's scheduled slot, which the server owns. A result for an older slot than the newest one applied is stored but does not change state. Probe clocks are clamped between the run's slot and now. Results for a run created under an older monitor `revision` are stored but ignored. Evaluation happens in the same transaction that records the result, with the monitor row locked.
 
-Confirmation checks are `purpose = retry` runs. They count toward consecutive failures but are not availability samples.
+Confirmation checks are `purpose = retry` runs. They count toward consecutive failures but are not availability samples, and neither availability nor rollups count them.
 
 ## Availability
 
@@ -46,4 +48,19 @@ Confirmation checks are `purpose = retry` runs. They count toward consecutive fa
 - Downtime is time spent in `down`, taken from state events, so it starts at the first failure.
 - No known time gives N/A (`null`), never 100%.
 - Paused time is excluded from both the window and known time, so it does not count as unknown. Maintenance windows do not exist yet.
-- Rollups, retention and server-clamped times are not implemented yet.
+- Maintenance windows do not exist yet, so nothing is excluded for them.
+
+## Rollups and retention
+
+`monitor_rollups` holds one row per monitor and UTC hour or day: `window_seconds` (the bucket minus paused time), `known_seconds`, `downtime_seconds`, check counts by outcome, and latency sum and max over `up` checks. They are seconds, not percentages, so buckets add up. `GET /monitors/{monitor}/rollups?period=hour|day&from&to` reads them (range-bounded: 744 hours or 366 days).
+
+The scheduler runs `php artisan rollups:run` every 5 minutes in the background; run it by hand to backfill. Only complete hours and days are written. An hourly row is computed from the raw checks and state events; a daily row is the sum of its hourly rows, so it stays right after raw data is gone. Each run recomputes the last 3 hours, which is how late results (accepted for at most timeout + 15 seconds) and backdated state events (about 10 minutes with the default thresholds) are picked up. A bucket older than that is final; a monitor's interval change does not rewrite old rows.
+
+| Data | Kept |
+|---|---|
+| Raw runs and checks | 30 days, and never before they are rolled up |
+| Hourly rows | 90 days, and only once their day is summed |
+| Daily rows | 2 years |
+| State events and incidents | forever |
+
+The values are constants on `App\Monitoring\Rollups`. `availability_24h` reads raw checks, so it only covers windows inside the raw retention.

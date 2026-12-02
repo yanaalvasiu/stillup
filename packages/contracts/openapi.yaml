@@ -537,6 +537,28 @@ paths:
           description: Already resolved.
           content: { application/json: { example: { message: Incident is already resolved. } } }
         '422': { $ref: '#/components/responses/Validation' }
+  /workspaces/{workspace}/monitors/{monitor}/rollups:
+    parameters:
+      - { name: workspace, in: path, required: true, schema: { type: string } }
+      - { name: monitor, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [Monitors]
+      summary: Hourly or daily availability and latency
+      description: Auth required. Any member role. UTC buckets with `bucket_start` in [from, to), oldest first. Range-bounded, not paginated; more than 744 hours or 366 days is a 422. Defaults are the last 24 hours or 30 days. Seconds add up across buckets; `window_seconds` leaves out paused time. Only complete hours and days exist, and the newest hours are recomputed for a few hours to take in late results.
+      security: [{ session: [] }, { bearer: [] }]
+      parameters:
+        - { name: period, in: query, required: true, schema: { type: string, enum: [hour, day] } }
+        - { name: from, in: query, schema: { type: string, format: date-time } }
+        - { name: to, in: query, schema: { type: string, format: date-time } }
+      responses:
+        '200':
+          description: The buckets.
+          content:
+            application/json:
+              example: { data: [{ bucket_start: '2026-01-01T00:00:00Z', window_seconds: 3600, known_seconds: 3600, downtime_seconds: 120, uptime_pct: 96.667, checks_up: 58, checks_down: 2, checks_unknown: 0, latency_avg_ms: 96, latency_max_ms: 310 }] }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Validation' }
   /probes/jobs:
     get:
       tags: [Probes]
