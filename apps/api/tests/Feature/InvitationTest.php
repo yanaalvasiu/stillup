@@ -172,4 +172,30 @@ class InvitationTest extends TestCase
         $this->actingAs($otherAdmin, 'sanctum')->deleteJson("/api/v1/workspaces/{$other->id}/invitations/{$inv->id}")->assertNotFound();
         $this->assertModelExists($inv);
     }
+
+    public function test_accept_is_not_an_account_oracle(): void
+    {
+        User::factory()->create(['email' => 'known@example.com']);
+        $signedOut = [
+            $this->accept('garbage', 'known@example.com', $this->newAccount()),
+            $this->accept('garbage', 'unknown@example.com', $this->newAccount()),
+        ];
+        $this->actingAs(User::factory()->create(), 'sanctum');
+        $signedIn = [
+            $this->accept('garbage', 'known@example.com', $this->newAccount()),
+            $this->accept('garbage', 'unknown@example.com', $this->newAccount()),
+        ];
+
+        foreach ([$signedOut, $signedIn] as [$known, $unknown]) {
+            $this->assertSame(422, $known->status());
+            $this->assertSame($known->json(), $unknown->json());
+        }
+    }
+
+    public function test_emails_are_case_insensitive_at_sign_in(): void
+    {
+        User::factory()->create(['email' => 'Bo@Example.com', 'password' => $this->pw]);
+
+        $this->withHeader('Origin', 'http://localhost')->postJson('/api/v1/auth/login', ['email' => 'BO@example.COM', 'password' => $this->pw])->assertOk();
+    }
 }

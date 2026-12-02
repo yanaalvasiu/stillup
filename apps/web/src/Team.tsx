@@ -9,6 +9,7 @@ const ROLES = ['owner', 'admin', 'editor', 'viewer']
 export default function Team() {
   const auth = useAuth()
   const ws = !auth.loading && !auth.error ? auth.user?.workspaces[0] : undefined
+  const me = !auth.loading && !auth.error ? auth.user?.id : undefined
   const canManage = ws?.role === 'owner' || ws?.role === 'admin'
   const [members, setMembers] = useState<Member[]>([])
   const [invites, setInvites] = useState<Invite[]>([])
@@ -72,12 +73,15 @@ export default function Team() {
             <span className="text-neutral-500">{m.user.email}</span>
             <span className="ml-auto">
               {canManage ? (
-                <select value={m.role} aria-label={`Role for ${m.user.email}`} onChange={(e) => void run(() => api(`/workspaces/${ws.id}/members/${m.id}`, 'PATCH', { role: e.target.value }))} className="bg-transparent text-sm">
+                <select value={m.role} aria-label={`Role for ${m.user.email}`} onChange={(e) => {
+                    if (m.user.id === me && !confirm('Change your own role? You may lose access to manage the team.')) return
+                    void run(() => api(`/workspaces/${ws.id}/members/${m.id}`, 'PATCH', { role: e.target.value }))
+                  }} className="bg-transparent text-sm">
                   {ROLES.map((r) => <option key={r}>{r}</option>)}
                 </select>
               ) : m.role}
             </span>
-            {canManage && <button onClick={() => void run(() => api(`/workspaces/${ws.id}/members/${m.id}`, 'DELETE'))} className="text-neutral-500 hover:text-red-700">Remove</button>}
+            {canManage && <button onClick={() => confirm(`Remove ${m.user.email} from ${ws.name}?`) && void run(() => api(`/workspaces/${ws.id}/members/${m.id}`, 'DELETE'))} className="text-neutral-500 hover:text-red-700">Remove</button>}
           </li>
         ))}
       </ul>

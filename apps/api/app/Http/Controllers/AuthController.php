@@ -58,6 +58,7 @@ class AuthController extends Controller
     {
         $this->requireSession($request);
         $credentials = $request->validate(['email' => ['required', 'email'], 'password' => ['required', 'string']]);
+        $credentials['email'] = Str::lower($credentials['email']);
 
         if (! Auth::guard('web')->attempt($credentials)) {
             throw ValidationException::withMessages(['email' => [__('auth.failed')]]);
@@ -71,6 +72,7 @@ class AuthController extends Controller
     public function forgotPassword(Request $request): JsonResponse
     {
         $credentials = $request->validate(['email' => ['required', 'email']]);
+        $credentials['email'] = Str::lower($credentials['email']);
         // After the response, so a known email (token hash + mail) is not slower than an unknown one.
         defer(fn () => Password::sendResetLink($credentials));
 
@@ -85,6 +87,7 @@ class AuthController extends Controller
             'password' => ['required', 'string', 'min:12', 'confirmed'],
         ]);
 
+        $data['email'] = Str::lower($data['email']);
         $status = Password::reset($data + ['password_confirmation' => $request->password_confirmation], function (User $user, string $password) {
             $user->forceFill(['password' => $password, 'remember_token' => Str::random(60)])->save();
             $user->tokens()->delete(); // a reset must cut off anyone holding the old credentials

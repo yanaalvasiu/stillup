@@ -80,6 +80,8 @@ class InvitationController extends Controller
     public function accept(Request $request): JsonResponse
     {
         $data = $request->validate(['token' => ['required', 'string'], 'email' => ['required', 'email']]);
+        $this->assertUsable(WorkspaceInvitation::where('token_hash', WorkspaceInvitation::hash($data['token']))->first(), $data['email']);
+
         $new = null;
         $existing = User::whereRaw('lower(email) = ?', [Str::lower($data['email'])])->first();
 
@@ -98,11 +100,7 @@ class InvitationController extends Controller
         $user = DB::transaction(function () use ($data, $existing, $new) {
             // Row lock makes the token single-use even under concurrent accepts.
             $invitation = WorkspaceInvitation::where('token_hash', WorkspaceInvitation::hash($data['token']))->lockForUpdate()->first();
-            $valid = $invitation && $invitation->accepted_at === null && $invitation->expires_at->isFuture()
-                && Str::lower($invitation->email) === Str::lower($data['email']);
-            if (! $valid) {
-                throw ValidationException::withMessages(['token' => ['This invitation is invalid or has expired.']]);
-            }
+            $this->assertUsable($invitation, $data['email']);
 
             $user = $existing ?? tap(new User(['name' => $new['name'], 'email' => $invitation->email, 'password' => $new['password']]), function (User $u) {
                 $u->forceFill(['email_verified_at' => now()])->save();
@@ -119,6 +117,19 @@ class InvitationController extends Controller
         }
 
         return response()->json(['data' => $user->summary()], $existing ? 200 : 201);
+    }
+
+    /**
+     * Same generic 422 for every failure, and it runs before anything reveals whether the
+     * email has an account: without a valid token this endpoint must not be an account oracle.
+     */
+    private function assertUsable(?WorkspaceInvitation $invitation, string $email): void
+    {
+        $ok = $invitation && $invitation->accepted_at === null && $invitation->expires_at->isFuture()
+            && Str::lower($invitation->email) === Str::lower($email);
+        if (! $ok) {
+            throw ValidationException::withMessages(['token' => ['This invitation is invalid or has expired.']]);
+        }
     }
 
     private function present(WorkspaceInvitation $i): array
