@@ -86,16 +86,19 @@ class MonitoringTest extends TestCase
 
     public function test_overdue_run_expires_only_without_a_live_lease(): void
     {
-        $run = $this->run1();
+        $queued = $this->run1();
         $this->assertSame(1, (new Scheduler)->expireOverdue($this->now->addHour()));
-        $this->assertSame('expired', $run->fresh()->status);
+        $this->assertSame('expired', $queued->fresh()->status);
 
+        // Deadline is now+50s. Lease it at now+40s so the lease (to now+65s) outlives the deadline.
         $leased = $this->run1($this->monitor(['name' => 'B']));
-        $job = (new ProbeQueue)->lease($this->probe, 10, $this->now)[0];
-        $leased->refresh();
-        $this->assertSame(0, (new Scheduler)->expireOverdue($leased->deadline_at->addSecond()->min($leased->lease_expires_at->subSecond())));
+        $job = (new ProbeQueue)->lease($this->probe, 10, $this->now->addSeconds(40))[0];
+        $at = $this->now->addSeconds(55);
+        $this->assertTrue($at > $leased->deadline_at && $at < $leased->fresh()->lease_expires_at);
+
+        $this->assertSame(0, (new Scheduler)->expireOverdue($at));
         $this->assertSame('leased', $leased->fresh()->status);
-        $this->assertNotNull($job);
+        $this->assertSame('recorded', (new ProbeQueue)->record($this->probe, $this->payload($job), $at));
     }
 
     public function test_claims_use_skip_locked(): void

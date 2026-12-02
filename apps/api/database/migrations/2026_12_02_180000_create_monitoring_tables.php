@@ -55,7 +55,7 @@ return new class extends Migration
             $table->ulid('id')->primary();
             $table->foreignUlid('check_run_id')->constrained()->cascadeOnDelete();
             $table->foreignUlid('monitor_id')->constrained()->cascadeOnDelete();
-            $table->foreignUlid('probe_id')->constrained()->cascadeOnDelete();
+            $table->foreignUlid('probe_id')->nullable()->constrained()->nullOnDelete(); // keep history if a probe is removed
             $table->unsignedSmallInteger('attempt');
             $table->string('outcome', 8);
             $table->string('error_class', 16)->nullable();
@@ -70,6 +70,7 @@ return new class extends Migration
             $table->index(['monitor_id', 'observed_at']);
         });
 
+        DB::statement('alter table monitors add constraint monitors_interval_check check (interval_seconds > 0 and timeout_ms > 0)');
         DB::statement("alter table monitors add constraint monitors_method_check check (method in ('GET','HEAD'))");
         DB::statement("alter table check_runs add constraint check_runs_status_check check (status in ('queued','leased','completed','expired'))");
         DB::statement("alter table monitor_checks add constraint monitor_checks_outcome_check check (outcome in ('up','down','unknown'))");
