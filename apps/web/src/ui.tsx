@@ -3,28 +3,32 @@ import { useAuth } from './auth'
 
 export function AuthLayout({ title, subtitle, children }: { title: string; subtitle?: string; children: ReactNode }) {
   return (
-    <main className="mx-auto flex min-h-screen max-w-sm flex-col justify-center px-4 py-10">
-      <img src="/logo.png" alt="stillup" className="mx-auto size-12" />
-      <h1 className="mt-4 text-center text-xl font-semibold tracking-tight">{title}</h1>
+    <main className="mx-auto flex min-h-screen max-w-xs flex-col justify-center px-4 py-10">
+      <img src="/logo.png" alt="stillup" className="mx-auto size-10" />
+      <h1 className="mt-5 text-center text-lg font-semibold tracking-tight">{title}</h1>
       {subtitle && <p className="mt-1 text-center text-sm text-neutral-500">{subtitle}</p>}
-      <div className="mt-6 rounded-xl border border-neutral-200 p-5 shadow-sm">{children}</div>
+      <div className="mt-6">{children}</div>
     </main>
   )
 }
 
+/** Placeholder-only input; the placeholder doubles as the accessible name. */
 export function Field({ label, error, ...props }: { label: string; error?: string } & InputHTMLAttributes<HTMLInputElement>) {
   return (
-    <label className="block text-sm">
-      <span className="font-medium">{label}</span>
+    <div>
       <input
         {...props}
+        placeholder={label}
+        aria-label={label}
         aria-invalid={!!error}
-        className="mt-1 block w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-neutral-900 aria-invalid:border-bad"
+        className="block w-full border-0 border-b border-neutral-300 bg-transparent px-0 py-2.5 text-sm placeholder:text-neutral-500 focus:border-neutral-900 focus:outline-none aria-invalid:border-bad"
       />
       {error && <span role="alert" className="mt-1 block text-xs text-red-700">{error}</span>}
-    </label>
+    </div>
   )
 }
+
+export const linkClass = 'text-neutral-500 underline-offset-2 hover:text-neutral-900 hover:underline'
 
 export const buttonClass =
   'w-full rounded-lg bg-neutral-900 px-4 py-2 text-sm font-medium text-white hover:bg-neutral-700 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2'

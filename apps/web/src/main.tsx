@@ -4,7 +4,9 @@ import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { AuthProvider } from './auth'
 import Dashboard from './Dashboard'
 import './index.css'
+import ForgotPassword from './ForgotPassword'
 import Login from './Login'
+import ResetPassword from './ResetPassword'
 import Setup from './Setup'
 import Shell from './Shell'
 import StatusPage from './StatusPage'
@@ -17,6 +19,8 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/status" element={<StatusPage />} />
           <Route path="/setup" element={<Setup />} />
           <Route path="/login" element={<Login />} />
+          <Route path="/forgot-password" element={<ForgotPassword />} />
+          <Route path="/reset-password" element={<ResetPassword />} />
           <Route element={<Shell />}>
             <Route index element={<Dashboard />} />
           </Route>

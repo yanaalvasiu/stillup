@@ -55,16 +55,16 @@ export default function Setup() {
   return (
     <AuthLayout title="Set up stillup" subtitle={`Step ${step} of 2: ${step === 1 ? 'create the owner account' : 'name your workspace'}`}>
       {step === 1 ? (
-        <form onSubmit={next} className="space-y-4">
+        <form onSubmit={next} className="space-y-3">
           <Field label="Your name" autoComplete="name" required autoFocus {...bind('name')} />
           <Field label="Email" type="email" autoComplete="username" required {...bind('email')} />
           <Field label="Password" type="password" autoComplete="new-password" required {...bind('password')} />
           <Field label="Confirm password" type="password" autoComplete="new-password" required {...bind('password_confirmation')} />
-          <button className={buttonClass}>Continue</button>
+          <div className="pt-3"><button className={buttonClass}>Continue</button></div>
         </form>
       ) : (
-        <form onSubmit={submit} className="space-y-4">
-          <Field label="Workspace name" placeholder="Acme" required autoFocus {...bind('workspace_name')} />
+        <form onSubmit={submit} className="space-y-3">
+          <Field label="Workspace name" required autoFocus {...bind('workspace_name')} />
           {errors.form && <p role="alert" className="text-xs text-red-700">{errors.form}</p>}
           <button className={buttonClass} disabled={busy}>Create workspace</button>
           <button type="button" onClick={() => setStep(1)} className="w-full text-sm text-neutral-500 hover:text-neutral-900">Back</button>

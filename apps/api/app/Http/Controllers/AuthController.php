@@ -9,6 +9,8 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Laravel\Sanctum\PersonalAccessToken;
 
@@ -63,6 +65,34 @@ class AuthController extends Controller
         $request->session()->regenerate();
 
         return response()->json(['data' => $this->present($request->user('web'))]);
+    }
+
+    /** Always 202: the response must not reveal whether the email has an account. */
+    public function forgotPassword(Request $request): JsonResponse
+    {
+        Password::sendResetLink($request->validate(['email' => ['required', 'email']]));
+
+        return response()->json(['data' => ['message' => 'If that email has an account, a reset link is on its way.']], 202);
+    }
+
+    public function resetPassword(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'token' => ['required', 'string'],
+            'email' => ['required', 'email'],
+            'password' => ['required', 'string', 'min:12', 'confirmed'],
+        ]);
+
+        $status = Password::reset($data + ['password_confirmation' => $request->password_confirmation], function (User $user, string $password) {
+            $user->forceFill(['password' => $password, 'remember_token' => Str::random(60)])->save();
+            $user->tokens()->delete(); // a reset must cut off anyone holding the old credentials
+        });
+
+        if ($status !== Password::PasswordReset) {
+            throw ValidationException::withMessages(['email' => [__($status)]]);
+        }
+
+        return response()->json(['data' => ['message' => 'Password updated. You can sign in now.']]);
     }
 
     public function logout(Request $request): JsonResponse
