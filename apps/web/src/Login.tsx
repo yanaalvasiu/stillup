@@ -38,8 +38,9 @@ export default function Login() {
           <button className={buttonClass} disabled={busy}>Sign in</button>
         </div>
       </form>
-      <p className="mt-5 text-center text-sm">
+      <p className="mt-5 flex justify-center gap-4 text-sm">
         <Link to="/forgot-password" className={linkClass}>Forgot password?</Link>
+        <Link to="/create-account" className={linkClass}>Create account</Link>
       </p>
     </AuthLayout>
   )

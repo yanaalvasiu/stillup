@@ -33,6 +33,7 @@ Add a URL, get alerted when it goes down, and publish a status page your users c
 | Laravel API with Sanctum, PostgreSQL and Redis | Done |
 | Health endpoints (`/api/v1/health/live`, `/api/v1/health/ready`) | Done |
 | Setup wizard, minimal sign-in, password reset, app shell | Done |
+| Team page and invite-only account creation | Done |
 | Public status page UI at `/status` (empty state; real data needs monitors, see #12) | Done |
 | Docker Compose stack and CI | Done, images not yet build-tested |
 | Auth, workspaces, roles, OpenAPI starter | Done (member invitations pending) |
@@ -49,7 +50,7 @@ Needs Docker with Compose.
 cp .env.example .env
 ```
 
-Fill in `APP_KEY` and `DB_PASSWORD` in `.env`. The file explains how to generate each. To send real password-reset emails, set `MAIL_MAILER=smtp` and the `MAIL_*` values; with the default `log`, emails are written to the API log.
+Fill in `APP_KEY` and `DB_PASSWORD` in `.env`. The file explains how to generate each. To send real password-reset emails, set `MAIL_MAILER=smtp` and the `MAIL_*` values; with the default `log`, password-reset and invitation emails are only written to the API log, so invitations cannot be delivered until SMTP is set.
 
 ```bash
 docker compose up -d --build
@@ -142,7 +143,7 @@ Only known, eligible time counts. Gaps in observation are shown as unknown, neve
 
 ## Roadmap
 
-Work is tracked in [GitHub issues](https://github.com/yanaalvasiu/stillup/issues). Next up: the monitoring engine, then member invitations.
+Work is tracked in [GitHub issues](https://github.com/yanaalvasiu/stillup/issues). Next up: the monitoring engine and the public status page on real data.
 
 ## License
 
