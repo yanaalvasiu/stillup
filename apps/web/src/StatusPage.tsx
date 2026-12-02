@@ -7,16 +7,9 @@ export type Component = { name: string; state: Day; uptime_pct: number | null; d
 
 const label: Record<Day, string> = { ok: 'Operational', degraded: 'Degraded', down: 'Outage', unknown: 'No data' }
 const bar: Record<Day, string> = { ok: 'bg-ok', degraded: 'bg-warn', down: 'bg-bad', unknown: 'bg-neutral-200' }
-const tag: Record<Day, string> = { ok: 'bg-emerald-100 text-emerald-700', degraded: 'bg-amber-100 text-amber-700', down: 'bg-red-100 text-red-700', unknown: 'bg-neutral-100 text-neutral-500' }
-const icon: Record<Day, string> = { ok: 'bg-emerald-50 text-emerald-600', degraded: 'bg-amber-100 text-amber-600', down: 'bg-red-100 text-red-600', unknown: 'bg-neutral-100 text-neutral-400' }
-const glyph: Record<Day, string> = { ok: 'M5 12.5l4.5 4.5L19 7.5', degraded: 'M12 8v5m0 3.5h.01', down: 'M8 8l8 8M16 8l-8 8', unknown: 'M8 12h8' }
-// The accent edge and tint follow the state; healthy cards stay white.
-const card: Record<Day, string> = {
-  ok: 'border-neutral-200 bg-white',
-  degraded: 'border-amber-200 bg-amber-50/60',
-  down: 'border-red-200 bg-red-50/60',
-  unknown: 'border-neutral-200 bg-white',
-}
+const text: Record<Day, string> = { ok: 'text-emerald-600', degraded: 'text-amber-600', down: 'text-red-500', unknown: 'text-neutral-400' }
+const ring: Record<Day, string> = { ok: 'border-emerald-500 text-emerald-600', degraded: 'border-amber-500 text-amber-600', down: 'border-red-500 text-red-500', unknown: 'border-neutral-300 text-neutral-400' }
+const glyph: Record<Day, string> = { ok: 'M5 12.5l4.5 4.5L19 7.5', degraded: 'M12 6v7m0 4.5h.01', down: 'M12 6v7m0 4.5h.01', unknown: 'M7 12h10' }
 
 type Overall = { dot: string; headline: string; note: string }
 
@@ -70,34 +63,55 @@ export default function StatusPage() {
         </section>
 
         {items.length > 0 && (
-          <ul className="mt-8 flex flex-col gap-2">
-            {items.map((c) => (
-              <li key={c.name} className={`relative overflow-hidden rounded-xl border py-3 pl-5 pr-3.5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] ${card[c.state]}`}>
-                <span className={`absolute inset-y-0 left-0 w-1 ${bar[c.state]}`} aria-hidden="true" />
-                <div className="flex items-center gap-3">
-                  <span className={`grid size-8 shrink-0 place-items-center rounded-lg ${icon[c.state]}`} aria-hidden="true">
-                    <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={glyph[c.state]} /></svg>
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate text-[15px] font-semibold leading-tight text-neutral-900">{c.name}</div>
-                    <div className="mt-0.5 truncate text-xs tabular-nums text-neutral-500">
-                      {c.uptime_pct === null ? 'No uptime data yet' : `${c.uptime_pct.toFixed(2)}% uptime · ${c.days.length} days`}
-                    </div>
+          <section className="mt-10 overflow-hidden rounded-2xl border border-neutral-200 bg-white px-5 pb-1 pt-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+            <div className="flex items-baseline justify-between">
+              <h2 className="text-lg font-semibold tracking-tight text-neutral-900">Overview</h2>
+              <span className="text-sm text-neutral-500">Last 90 days</span>
+            </div>
+            <dl className="mt-4 grid grid-cols-3 gap-4 border-b border-neutral-200 pb-5">
+              <div>
+                <dt className="text-sm text-neutral-500">Services</dt>
+                <dd className="mt-1 text-2xl font-semibold tabular-nums text-neutral-900">{items.length}</dd>
+              </div>
+              <div>
+                <dt className="text-sm text-neutral-500">Operational</dt>
+                <dd className="mt-1 text-2xl font-semibold tabular-nums text-emerald-600">{items.filter((c) => c.state === 'ok').length}</dd>
+              </div>
+              <div>
+                <dt className="text-sm text-neutral-500">Affected</dt>
+                <dd className={`mt-1 text-2xl font-semibold tabular-nums ${items.some((c) => c.state === 'down' || c.state === 'degraded') ? 'text-red-500' : 'text-neutral-300'}`}>
+                  {items.filter((c) => c.state === 'down' || c.state === 'degraded').length}
+                </dd>
+              </div>
+            </dl>
+            <ul className="divide-y divide-neutral-200">
+              {items.map((c) => (
+                <li key={c.name} className="py-5">
+                  <div className="flex items-center gap-3">
+                    <span className={`grid size-[18px] shrink-0 place-items-center rounded-full border-[1.5px] ${ring[c.state]}`} aria-hidden="true">
+                      <svg viewBox="0 0 24 24" className="size-2.5" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"><path d={glyph[c.state]} /></svg>
+                    </span>
+                    <span className="min-w-0 flex-1 truncate text-[15px] font-semibold text-neutral-900">{c.name}</span>
+                    <span className={`shrink-0 text-[15px] font-medium ${text[c.state]}`}>{label[c.state]}</span>
                   </div>
-                  <span className={`shrink-0 rounded-md px-2 py-1 text-[10px] font-semibold uppercase tracking-wider ${tag[c.state]}`}>{label[c.state]}</span>
-                </div>
-                <div className="mt-2.5 flex h-3 gap-[2px]" role="img" aria-label={`${c.name}: last ${c.days.length} days`}>
-                  {c.days.map((d) => (
-                    <span
-                      key={d.date}
-                      title={`${dayLabel(d.date)}: ${label[d.status]}`}
-                      className={`flex-1 rounded-[2px] ${bar[d.status]} transition-opacity duration-150 [@media(hover:hover)]:hover:opacity-70`}
-                    />
-                  ))}
-                </div>
-              </li>
-            ))}
-          </ul>
+                  <div className="mt-4 flex h-6 gap-[2px]" role="img" aria-label={`${c.name}: last ${c.days.length} days`}>
+                    {c.days.map((d) => (
+                      <span
+                        key={d.date}
+                        title={`${dayLabel(d.date)}: ${label[d.status]}`}
+                        className={`flex-1 rounded-[2px] ${bar[d.status]} transition-opacity duration-150 [@media(hover:hover)]:hover:opacity-70`}
+                      />
+                    ))}
+                  </div>
+                  <div className="mt-2.5 flex justify-between text-[13px] text-neutral-500">
+                    <span>{c.days.length} days ago</span>
+                    <span className="tabular-nums">{c.uptime_pct === null ? 'No uptime data' : `${c.uptime_pct.toFixed(2)}% uptime`}</span>
+                    <span>Today</span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
         )}
 
         <footer className="mt-10 flex items-center justify-between text-xs text-neutral-400">
