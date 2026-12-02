@@ -53,6 +53,7 @@ export default function MonitorForm() {
       timeout_ms: Math.round(Number(f.get('timeout_s')) * 1000),
       status_min: Number(f.get('status_min')),
       status_max: Number(f.get('status_max')),
+      published: f.get('published') === 'on',
     }
     setBusy(true)
     setErrors({})
@@ -110,6 +111,13 @@ export default function MonitorForm() {
             {(p) => <input {...p} type="number" inputMode="numeric" min={100} max={599} required defaultValue={m?.status_max ?? 299} className={input} />}
           </Row>
         </div>
+        <label className="flex items-start gap-2 text-sm">
+          <input type="checkbox" name="published" defaultChecked={m?.published ?? false} className="mt-1" />
+          <span>
+            Show on the public status page
+            <span className="block text-xs text-neutral-500">Anyone with the page link sees this monitor's name and its status, but not its URL.</span>
+          </span>
+        </label>
         {editing && <p className="text-xs text-neutral-500">Changing the URL, method, timeout or status range starts fresh: earlier failures no longer count.</p>}
         {message && <p role="alert" className="text-sm text-red-700">{message}</p>}
         <div className="flex gap-3">

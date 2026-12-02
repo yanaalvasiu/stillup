@@ -13,6 +13,7 @@ export type Monitor = {
   status_min: number
   status_max: number
   enabled: boolean
+  published: boolean
   state: State
   last_check: LastCheck | null
 }
