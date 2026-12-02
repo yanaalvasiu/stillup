@@ -1,10 +1,11 @@
 import { useState, type FormEvent } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { api, ApiError } from './api'
 import { AuthLayout, Field, buttonClass, linkClass } from './ui'
 
 export default function ResetPassword() {
-  const [params] = useSearchParams()
+  // Fragment, not query: the token must not reach server logs.
+  const params = new URLSearchParams(window.location.hash.slice(1))
   const navigate = useNavigate()
   const token = params.get('token')
   const email = params.get('email')

@@ -49,7 +49,7 @@ Needs Docker with Compose.
 cp .env.example .env
 ```
 
-Fill in `APP_KEY` and `DB_PASSWORD` in `.env`. The file explains how to generate each.
+Fill in `APP_KEY` and `DB_PASSWORD` in `.env`. The file explains how to generate each. To send real password-reset emails, set `MAIL_MAILER=smtp` and the `MAIL_*` values; with the default `log`, emails are written to the API log.
 
 ```bash
 docker compose up -d --build

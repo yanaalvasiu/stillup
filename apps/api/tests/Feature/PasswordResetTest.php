@@ -26,7 +26,7 @@ class PasswordResetTest extends TestCase
         Notification::assertCount(1);
         Notification::assertSentTo($user, ResetPassword::class, function ($n) use ($user) {
             $url = $n->toMail($user)->actionUrl;
-            $this->assertStringStartsWith(config('app.frontend_url').'/reset-password?token=', $url);
+            $this->assertStringStartsWith(config('app.frontend_url').'/reset-password#token=', $url);
 
             return true;
         });
@@ -64,5 +64,27 @@ class PasswordResetTest extends TestCase
         $this->postJson('/api/v1/auth/reset-password', [
             'token' => $good, 'email' => $user->email, 'password' => 'short', 'password_confirmation' => 'short',
         ])->assertUnprocessable()->assertJsonValidationErrors('password');
+    }
+
+    public function test_reset_ends_existing_browser_sessions(): void
+    {
+        $user = User::factory()->create(['password' => 'old-password-long-1']);
+        $token = Password::createToken($user);
+
+        $this->withHeader('Origin', 'http://localhost')->postJson('/api/v1/auth/login', ['email' => $user->email, 'password' => 'old-password-long-1'])->assertOk();
+        $this->withHeader('Origin', 'http://localhost')->getJson('/api/v1/user')->assertOk();
+
+        $this->postJson('/api/v1/auth/reset-password', [
+            'token' => $token, 'email' => $user->email,
+            'password' => 'brand-new-password-1', 'password_confirmation' => 'brand-new-password-1',
+        ])->assertOk();
+        $this->app['auth']->forgetGuards();
+
+        $this->withHeader('Origin', 'http://localhost')->getJson('/api/v1/user')->assertUnauthorized();
+    }
+
+    public function test_database_connection_is_utc(): void
+    {
+        $this->assertSame('UTC', \DB::selectOne('show timezone')->TimeZone);
     }
 }

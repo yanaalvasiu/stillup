@@ -21,7 +21,7 @@ export function Field({ label, error, ...props }: { label: string; error?: strin
         placeholder={label}
         aria-label={label}
         aria-invalid={!!error}
-        className="block w-full border-0 border-b border-neutral-300 bg-transparent px-0 py-2.5 text-sm placeholder:text-neutral-500 focus:border-neutral-900 focus:outline-none aria-invalid:border-bad"
+        className="block w-full border-0 border-b border-neutral-500 bg-transparent px-0 py-2.5 text-sm placeholder:text-neutral-500 focus:border-neutral-900 focus:outline-none aria-invalid:border-bad"
       />
       {error && <span role="alert" className="mt-1 block text-xs text-red-700">{error}</span>}
     </div>

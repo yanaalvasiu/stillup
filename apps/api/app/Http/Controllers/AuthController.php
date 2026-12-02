@@ -70,7 +70,9 @@ class AuthController extends Controller
     /** Always 202: the response must not reveal whether the email has an account. */
     public function forgotPassword(Request $request): JsonResponse
     {
-        Password::sendResetLink($request->validate(['email' => ['required', 'email']]));
+        $credentials = $request->validate(['email' => ['required', 'email']]);
+        // After the response, so a known email (token hash + mail) is not slower than an unknown one.
+        defer(fn () => Password::sendResetLink($credentials));
 
         return response()->json(['data' => ['message' => 'If that email has an account, a reset link is on its way.']], 202);
     }
