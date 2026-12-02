@@ -11,6 +11,8 @@ Route::prefix('v1')->group(function () {
 
     Route::get('setup', [AuthController::class, 'setupStatus']);
     Route::post('setup', [AuthController::class, 'setup'])->middleware('throttle:5,1,setup');
+    Route::post('auth/forgot-password', [AuthController::class, 'forgotPassword'])->middleware('throttle:5,1,forgot');
+    Route::post('auth/reset-password', [AuthController::class, 'resetPassword'])->middleware('throttle:5,1,reset');
     Route::post('auth/login', [AuthController::class, 'login'])->middleware('throttle:5,1,login');
 
     Route::middleware('auth:sanctum')->group(function () {

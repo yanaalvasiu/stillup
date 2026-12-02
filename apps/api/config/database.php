@@ -96,6 +96,7 @@ return [
             'prefix' => '',
             'prefix_indexes' => true,
             'search_path' => 'public',
+            'timezone' => 'UTC', // timestamptz writes carry no offset; without this PG applies its server zone
             'sslmode' => env('DB_SSLMODE', 'prefer'),
         ],
 

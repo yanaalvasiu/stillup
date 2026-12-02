@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from 'react'
-import { Navigate, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { api, ApiError } from './api'
 import { useAuth } from './auth'
-import { AuthLayout, Field, Splash, buttonClass } from './ui'
+import { AuthLayout, Field, Splash, buttonClass, linkClass } from './ui'
 
 export default function Login() {
   const auth = useAuth()
@@ -31,11 +31,16 @@ export default function Login() {
 
   return (
     <AuthLayout title="Sign in">
-      <form onSubmit={submit} className="space-y-4">
+      <form onSubmit={submit} className="space-y-3">
         <Field label="Email" name="email" type="email" autoComplete="username" required autoFocus />
         <Field label="Password" name="password" type="password" autoComplete="current-password" required error={error} />
-        <button className={buttonClass} disabled={busy}>Sign in</button>
+        <div className="pt-3">
+          <button className={buttonClass} disabled={busy}>Sign in</button>
+        </div>
       </form>
+      <p className="mt-5 text-center text-sm">
+        <Link to="/forgot-password" className={linkClass}>Forgot password?</Link>
+      </p>
     </AuthLayout>
   )
 }
