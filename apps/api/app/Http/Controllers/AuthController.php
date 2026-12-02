@@ -51,26 +51,28 @@ class AuthController extends Controller
         Auth::guard('web')->login($user);
         $request->session()->regenerate();
 
-        return response()->json(['data' => $this->present($user)], 201);
+        return response()->json(['data' => $user->summary()], 201);
     }
 
     public function login(Request $request): JsonResponse
     {
         $this->requireSession($request);
         $credentials = $request->validate(['email' => ['required', 'email'], 'password' => ['required', 'string']]);
+        $credentials['email'] = Str::lower($credentials['email']);
 
         if (! Auth::guard('web')->attempt($credentials)) {
             throw ValidationException::withMessages(['email' => [__('auth.failed')]]);
         }
         $request->session()->regenerate();
 
-        return response()->json(['data' => $this->present($request->user('web'))]);
+        return response()->json(['data' => $request->user('web')->summary()]);
     }
 
     /** Always 202: the response must not reveal whether the email has an account. */
     public function forgotPassword(Request $request): JsonResponse
     {
         $credentials = $request->validate(['email' => ['required', 'email']]);
+        $credentials['email'] = Str::lower($credentials['email']);
         // After the response, so a known email (token hash + mail) is not slower than an unknown one.
         defer(fn () => Password::sendResetLink($credentials));
 
@@ -85,6 +87,7 @@ class AuthController extends Controller
             'password' => ['required', 'string', 'min:12', 'confirmed'],
         ]);
 
+        $data['email'] = Str::lower($data['email']);
         $status = Password::reset($data + ['password_confirmation' => $request->password_confirmation], function (User $user, string $password) {
             $user->forceFill(['password' => $password, 'remember_token' => Str::random(60)])->save();
             $user->tokens()->delete(); // a reset must cut off anyone holding the old credentials
@@ -112,26 +115,6 @@ class AuthController extends Controller
 
     public function me(Request $request): JsonResponse
     {
-        return response()->json(['data' => $this->present($request->user())]);
-    }
-
-    /** Sanctum only starts a session for origins in SANCTUM_STATEFUL_DOMAINS; fail before any write. */
-    private function requireSession(Request $request): void
-    {
-        abort_unless($request->hasSession(), 400, 'Request origin is not a stateful domain. Add it to SANCTUM_STATEFUL_DOMAINS.');
-    }
-
-    private function present(User $user): array
-    {
-        return [
-            'id' => $user->id,
-            'name' => $user->name,
-            'email' => $user->email,
-            'workspaces' => $user->memberships()->with('workspace')->get()->map(fn ($m) => [
-                'id' => $m->workspace_id,
-                'name' => $m->workspace->name,
-                'role' => $m->role->value,
-            ])->all(),
-        ];
+        return response()->json(['data' => $request->user()->summary()]);
     }
 }

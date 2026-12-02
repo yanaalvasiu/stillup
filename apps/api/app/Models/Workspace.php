@@ -12,6 +12,11 @@ class Workspace extends Model
 {
     use HasUlids;
 
+    public function invitations(): HasMany
+    {
+        return $this->hasMany(WorkspaceInvitation::class);
+    }
+
     public function members(): HasMany
     {
         return $this->hasMany(WorkspaceMember::class);

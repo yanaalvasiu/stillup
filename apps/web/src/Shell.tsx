@@ -32,6 +32,7 @@ export default function Shell() {
           </Link>
           <span className="text-neutral-500">{user.workspaces[0]?.name}</span>
           <nav className="ml-auto flex items-center gap-4">
+            <Link to="/team" className="text-neutral-600 hover:text-neutral-900">Team</Link>
             <Link to="/status" className="text-neutral-600 hover:text-neutral-900">Status page</Link>
             <span className="text-neutral-500">{user.email}</span>
             <button onClick={signOut} className="rounded-lg border border-neutral-300 px-3 py-1.5 font-medium hover:bg-neutral-50">Sign out</button>
