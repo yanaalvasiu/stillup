@@ -20,7 +20,7 @@ Add a URL, get alerted when it goes down, and publish a status page your users c
 
 [Features](#features) · [Quick start](#quick-start) · [Development](#development) · [Customize](#customization) · [Project map](#project-map) · [Design notes](#design-notes) · [Roadmap](#roadmap)
 
-> **Early development.** Only the scaffold exists today. The status page shows sample data and no monitoring runs yet.
+> **Early development.** Only the scaffold exists today. The status page shows an empty state and no monitoring runs yet.
 
 </div>
 
