@@ -13,6 +13,7 @@ tags:
   - name: Setup
   - name: Auth
   - name: Members
+  - name: Probes
 paths:
   /health/live:
     get:
@@ -320,10 +321,56 @@ paths:
           content:
             application/json:
               example: { message: A workspace must keep at least one owner. }
+  /probes/jobs:
+    get:
+      tags: [Probes]
+      summary: Lease due checks (long poll)
+      description: |
+        Auth probe token (not a user token); the probe's identity comes from the token, never from the body.
+        Returns at most `max` jobs, each leased until `lease_expires_at`, holding the request up to
+        `wait` seconds when nothing is due. Unposted jobs reappear after the lease expires and the
+        run is reconciled to unknown. `lease_expires_at` must exceed `timeout_ms` plus a delivery margin.
+      security: [{ probeToken: [] }]
+      parameters:
+        - { name: max, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 10 } }
+        - { name: wait, in: query, schema: { type: integer, minimum: 0, maximum: 30, default: 20 } }
+      responses:
+        '200':
+          description: Possibly empty list.
+          content:
+            application/json:
+              example:
+                data:
+                  - { run_id: 01JRUN, attempt: 1, url: 'https://example.com/health', method: GET, timeout_ms: 10000, status_min: 200, status_max: 299, lease_expires_at: '2026-01-01T00:00:30Z' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+  /probes/results:
+    post:
+      tags: [Probes]
+      summary: Post one check result
+      description: |
+        Auth probe token (not a user token). Accepted only from the probe holding the live lease for the run's current attempt;
+        404 if the run is unknown or leased to another probe, 409 for a duplicate, stale attempt or
+        expired lease. `outcome` is `up`, `down` or `unknown`. `unknown` (error_class
+        `blocked` or `invalid`) means the check could not run and is never target downtime.
+        `error_class` is one of dns, connect, tls, timeout, status, redirect, blocked, invalid.
+        Timings are milliseconds; with redirects dns/connect/tls describe the last hop.
+      security: [{ probeToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example: { run_id: 01JRUN, attempt: 1, outcome: down, error_class: status, status_code: 503, observed_at: '2026-01-01T00:00:05Z', dns_ms: 4, connect_ms: 12, tls_ms: 30, ttfb_ms: 95, total_ms: 96 }
+      responses:
+        '204': { description: Recorded. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: 'Duplicate, stale attempt or expired lease. The probe treats it as delivered and does not retry.' }
+        '422': { $ref: '#/components/responses/Validation' }
 components:
   securitySchemes:
     session: { type: apiKey, in: cookie, name: stillup-session }
     bearer: { type: http, scheme: bearer }
+    probeToken: { type: http, scheme: bearer, description: Probe credential from the probes table (hashed). Not a user or Sanctum token. }
   responses:
     BadOrigin:
       description: Request origin is not in SANCTUM_STATEFUL_DOMAINS, so no session exists. Nothing was written.

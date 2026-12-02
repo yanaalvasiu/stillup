@@ -3,7 +3,9 @@
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\HealthController;
 use App\Http\Controllers\InvitationController;
+use App\Http\Controllers\ProbeController;
 use App\Http\Controllers\WorkspaceMemberController;
+use App\Http\Middleware\AuthenticateProbe;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
@@ -16,6 +18,11 @@ Route::prefix('v1')->group(function () {
     Route::post('auth/reset-password', [AuthController::class, 'resetPassword'])->middleware('throttle:5,1,reset');
     Route::post('invitations/accept', [InvitationController::class, 'accept'])->middleware('throttle:5,1,accept');
     Route::post('auth/login', [AuthController::class, 'login'])->middleware('throttle:5,1,login');
+
+    Route::middleware(AuthenticateProbe::class)->prefix('probes')->group(function () {
+        Route::get('jobs', [ProbeController::class, 'jobs']);
+        Route::post('results', [ProbeController::class, 'results']);
+    });
 
     Route::middleware('auth:sanctum')->group(function () {
         Route::post('auth/logout', [AuthController::class, 'logout']);
