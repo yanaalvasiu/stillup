@@ -34,7 +34,7 @@ Add a URL, get alerted when it goes down, and publish a status page your users c
 | Health endpoints (`/api/v1/health/live`, `/api/v1/health/ready`) | Done |
 | Public status page UI (sample data) | Done |
 | Docker Compose stack and CI | Done, images not yet build-tested |
-| Auth, workspaces and roles | Planned (next) |
+| Auth, workspaces and roles, OpenAPI starter | Done |
 | HTTP checks, incidents and state machine | Planned |
 | Email, Telegram, Discord and webhook alerts | Planned |
 | Custom domains, manual incidents, subscribers | Planned |
@@ -111,8 +111,9 @@ npm run lint && npm run build
 
 ```text
 apps/
-  api/            Laravel API (Sanctum, health endpoints, tests)
+  api/            Laravel API (Sanctum, auth, workspaces, health, tests)
   web/            Vite + React + Tailwind UI and status page
+packages/contracts OpenAPI spec (checked against routes by a test)
 infra/            Dockerfiles and nginx config (one origin for SPA + API)
 .github/workflows CI: API tests on Postgres, web lint and build
 compose.yaml      postgres, redis, api (php-fpm), proxy (nginx)
