@@ -1,10 +1,27 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import { AuthProvider } from './auth'
+import Dashboard from './Dashboard'
 import './index.css'
+import Login from './Login'
+import Setup from './Setup'
+import Shell from './Shell'
 import StatusPage from './StatusPage'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <StatusPage />
+    <BrowserRouter>
+      <AuthProvider>
+        <Routes>
+          <Route path="/status" element={<StatusPage />} />
+          <Route path="/setup" element={<Setup />} />
+          <Route path="/login" element={<Login />} />
+          <Route element={<Shell />}>
+            <Route index element={<Dashboard />} />
+          </Route>
+        </Routes>
+      </AuthProvider>
+    </BrowserRouter>
   </StrictMode>,
 )

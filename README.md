@@ -32,7 +32,8 @@ Add a URL, get alerted when it goes down, and publish a status page your users c
 |---|---|
 | Laravel API with Sanctum, PostgreSQL and Redis | Done |
 | Health endpoints (`/api/v1/health/live`, `/api/v1/health/ready`) | Done |
-| Public status page UI (sample data) | Done |
+| Setup wizard, sign-in and app shell | Done |
+| Public status page UI at `/status` (sample data) | Done |
 | Docker Compose stack and CI | Done, images not yet build-tested |
 | Auth, workspaces, roles, OpenAPI starter | Done (member invitations pending) |
 | HTTP checks, incidents and state machine | Planned |
