@@ -1,0 +1,8 @@
+.git
+.claude
+**/.env
+**/node_modules
+**/*.sqlite
+apps/api/vendor
+apps/api/storage/logs/*
+apps/web/dist
