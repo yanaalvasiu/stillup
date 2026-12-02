@@ -13,6 +13,7 @@ tags:
   - name: Setup
   - name: Auth
   - name: Members
+  - name: Monitors
   - name: Probes
 paths:
   /health/live:
@@ -321,6 +322,146 @@ paths:
           content:
             application/json:
               example: { message: A workspace must keep at least one owner. }
+  /workspaces/{workspace}/monitors:
+    parameters:
+      - { name: workspace, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [Monitors]
+      summary: List monitors
+      description: Auth required. Any member role. Non-members get 404. `state` is pending, up, suspect, down, recovering, paused or unknown (no up/down observation for over twice the interval).
+      security: [{ session: [] }, { bearer: [] }]
+      responses:
+        '200':
+          description: Monitors by name.
+          content:
+            application/json:
+              example: { data: [{ id: 01JMON, name: Homepage, url: 'https://example.com', method: GET, interval_seconds: 60, timeout_ms: 10000, status_min: 200, status_max: 299, enabled: true, state: up, last_check: { outcome: up, error_class: null, status_code: 200, total_ms: 96, observed_at: '2026-01-01T00:00:05Z' } }] }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Monitors]
+      summary: Create a monitor
+      description: Auth required. Owner, admin or editor. The first check is queued immediately. Defaults are method GET, interval 60, timeout 10000, status 200 to 299. Interval is 30, 60 or 300 seconds; timeout is 1000 to 30000 ms and shorter than the interval.
+      security: [{ session: [] }, { bearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example: { name: Homepage, url: 'https://example.com' }
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              example: { data: { id: 01JMON, name: Homepage, url: 'https://example.com', method: GET, interval_seconds: 60, timeout_ms: 10000, status_min: 200, status_max: 299, enabled: true, state: up, last_check: { outcome: up, error_class: null, status_code: 200, total_ms: 96, observed_at: '2026-01-01T00:00:05Z' } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Validation' }
+  /workspaces/{workspace}/monitors/{monitor}:
+    parameters:
+      - { name: workspace, in: path, required: true, schema: { type: string } }
+      - { name: monitor, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [Monitors]
+      summary: Monitor detail
+      description: Auth required. Any member role. Adds `availability_24h` (known, downtime and unknown seconds, coverage and uptime percent; `uptime_pct` is null with no known time).
+      security: [{ session: [] }, { bearer: [] }]
+      responses:
+        '200':
+          description: The monitor.
+          content:
+            application/json:
+              example: { data: { id: 01JMON, name: Homepage, state: up, availability_24h: { window_seconds: 86400, known_seconds: 86400, downtime_seconds: 0, unknown_seconds: 0, coverage_pct: 100.0, uptime_pct: 100.0 } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Monitors]
+      summary: Update a monitor
+      description: Auth required. Owner, admin or editor. Partial update. Changing url, method, timeout or status range starts a new revision and resets failure counts; results for the old revision are ignored. Changing the interval schedules a check now.
+      security: [{ session: [] }, { bearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example: { name: Marketing site, interval_seconds: 300 }
+      responses:
+        '200':
+          description: Updated.
+          content:
+            application/json:
+              example: { data: { id: 01JMON, name: Homepage, url: 'https://example.com', method: GET, interval_seconds: 60, timeout_ms: 10000, status_min: 200, status_max: 299, enabled: true, state: up, last_check: { outcome: up, error_class: null, status_code: 200, total_ms: 96, observed_at: '2026-01-01T00:00:05Z' } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Validation' }
+    delete:
+      tags: [Monitors]
+      summary: Delete a monitor
+      description: Auth required. Owner, admin or editor. Permanently removes the monitor with its checks and incidents.
+      security: [{ session: [] }, { bearer: [] }]
+      responses:
+        '204': { description: Deleted. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /workspaces/{workspace}/monitors/{monitor}/pause:
+    parameters:
+      - { name: workspace, in: path, required: true, schema: { type: string } }
+      - { name: monitor, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [Monitors]
+      summary: Pause a monitor
+      description: Auth required. Owner, admin or editor. Stops scheduling, drops queued checks and freezes state. Idempotent.
+      security: [{ session: [] }, { bearer: [] }]
+      responses:
+        '200':
+          description: The paused monitor.
+          content:
+            application/json:
+              example: { data: { id: 01JMON, enabled: false, state: paused } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /workspaces/{workspace}/monitors/{monitor}/resume:
+    parameters:
+      - { name: workspace, in: path, required: true, schema: { type: string } }
+      - { name: monitor, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [Monitors]
+      summary: Resume a monitor
+      description: Auth required. Owner, admin or editor. Schedules a check now and resets counters. The state is pending, or down while an incident is still unresolved. Idempotent.
+      security: [{ session: [] }, { bearer: [] }]
+      responses:
+        '200':
+          description: The resumed monitor.
+          content:
+            application/json:
+              example: { data: { id: 01JMON, enabled: true, state: pending } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /workspaces/{workspace}/monitors/{monitor}/checks:
+    parameters:
+      - { name: workspace, in: path, required: true, schema: { type: string } }
+      - { name: monitor, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [Monitors]
+      summary: Check history
+      description: Auth required. Any member role. Newest first, cursor paginated. `next_cursor` fetches older checks and `prev_cursor` newer ones; both are opaque and null at the ends. Pass one back as `cursor`.
+      security: [{ session: [] }, { bearer: [] }]
+      parameters:
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
+        - { name: cursor, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: A page of checks.
+          content:
+            application/json:
+              example: { data: [{ id: 01JCHK, outcome: down, error_class: status, status_code: 503, observed_at: '2026-01-01T00:00:05Z', dns_ms: 4, connect_ms: 12, tls_ms: 30, ttfb_ms: 95, total_ms: 96 }], meta: { next_cursor: eyJ..., prev_cursor: null } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Validation' }
   /probes/jobs:
     get:
       tags: [Probes]

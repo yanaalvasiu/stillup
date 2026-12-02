@@ -19,6 +19,11 @@ A probe posts one `up`, `down` or `unknown` result per check. Only `up` and `dow
 
 Only one unresolved (open or acknowledged) incident exists per monitor and condition; a database index enforces it.
 
+## Pause, resume and edits
+
+- Pausing sets state `paused`, drops queued checks and stops scheduling. Results that arrive later are stored but change nothing. Resuming schedules a check now, resets the counters, and goes to `down` if an incident is still unresolved, otherwise `pending`.
+- Editing a monitor's url, method, timeout or status range starts a new `revision` and resets the counters (stored state is kept so an open incident can still recover). Name and interval edits do not.
+
 ## Ordering and safety
 
 Results are applied in the order of the run's scheduled slot, which the server owns. A result for an older slot than the newest one applied is stored but does not change state. Probe clocks are clamped between the run's slot and now. Results for a run created under an older monitor `revision` are stored but ignored. Evaluation happens in the same transaction that records the result, with the monitor row locked.
