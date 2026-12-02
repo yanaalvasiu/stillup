@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Incident;
 use App\Models\Monitor;
 use App\Models\Workspace;
 use App\Monitoring\Availability;
@@ -10,8 +11,9 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Public, so it is a whitelist: a component is only name, current state, 90-day uptime and one status per UTC day.
- * Nothing else about a monitor (URL, method, ids, errors, latency, incidents) leaves this class.
+ * Public, so it is a whitelist: a component is only name, current state, 90-day uptime and one status per UTC day;
+ * an incident is only a title, a status and a start time. Nothing else (URL, method, ids, errors, latency, actors,
+ * comments) leaves this class.
  */
 class StatusController extends Controller
 {
@@ -24,7 +26,17 @@ class StatusController extends Controller
         abort_if($monitors->isEmpty(), 404);
         $now = CarbonImmutable::now()->utc();
 
-        return response()->json(['data' => ['components' => $monitors->map(fn (Monitor $m) => $this->component($m, $now))->all()]]);
+        $incidents = Incident::whereIn('monitor_id', $monitors->pluck('id'))->where('condition', 'down')->where('status', '<>', 'resolved')
+            ->orderBy('started_at')->orderBy('id')->get();
+
+        return response()->json(['data' => [
+            'components' => $monitors->map(fn (Monitor $m) => $this->component($m, $now))->all(),
+            'incidents' => $incidents->map(fn (Incident $i) => [
+                'title' => $monitors->firstWhere('id', $i->monitor_id)->name.' outage',
+                'status' => $i->status === 'open' ? 'investigating' : 'acknowledged',
+                'started_at' => $i->started_at->utc()->toIso8601ZuluString(),
+            ])->all(),
+        ]]);
     }
 
     private function component(Monitor $m, CarbonImmutable $now): array
