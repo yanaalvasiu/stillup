@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\HealthController;
+use App\Http\Controllers\IncidentController;
 use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\MonitorController;
 use App\Http\Controllers\ProbeController;
@@ -44,6 +45,12 @@ Route::prefix('v1')->group(function () {
             Route::post('{monitor}/pause', [MonitorController::class, 'pause']);
             Route::post('{monitor}/resume', [MonitorController::class, 'resume']);
             Route::get('{monitor}/checks', [MonitorController::class, 'checks']);
+        });
+
+        Route::scopeBindings()->prefix('workspaces/{workspace}/incidents')->group(function () {
+            Route::get('/', [IncidentController::class, 'index']);
+            Route::post('{incident}/acknowledge', [IncidentController::class, 'acknowledge']);
+            Route::post('{incident}/resolve', [IncidentController::class, 'resolve']);
         });
 
         Route::scopeBindings()->prefix('workspaces/{workspace}/members')->group(function () {

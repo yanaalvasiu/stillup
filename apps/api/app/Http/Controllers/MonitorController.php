@@ -168,6 +168,7 @@ class MonitorController extends Controller
     {
         $m->consecutive_failures = $m->consecutive_successes = 0;
         $m->first_failure_at = $m->first_success_at = null;
+        $m->consecutive_slow = $m->consecutive_fast = 0;
     }
 
     private function validated(Request $request, bool $partial = false): array
@@ -182,6 +183,8 @@ class MonitorController extends Controller
             'timeout_ms' => ['sometimes', 'integer', 'between:1000,30000'],
             'status_min' => ['sometimes', 'integer', 'between:100,599'],
             'status_max' => ['sometimes', 'integer', 'between:100,599'],
+            'latency_threshold_ms' => ['sometimes', 'nullable', 'integer', 'between:1,600000'],
+            'degraded_threshold' => ['sometimes', 'integer', 'between:1,100'],
         ]);
     }
 
@@ -219,6 +222,7 @@ class MonitorController extends Controller
             'id' => $m->id, 'name' => $m->name, 'url' => $m->url, 'method' => $m->method,
             'interval_seconds' => $m->interval_seconds, 'timeout_ms' => $m->timeout_ms,
             'status_min' => $m->status_min, 'status_max' => $m->status_max,
+            'latency_threshold_ms' => $m->latency_threshold_ms, 'degraded_threshold' => $m->degraded_threshold,
             'enabled' => $m->enabled, 'state' => $m->effectiveState($now),
             'last_check' => $c ? $c->only(['outcome', 'error_class', 'status_code', 'total_ms', 'observed_at']) : null,
         ];

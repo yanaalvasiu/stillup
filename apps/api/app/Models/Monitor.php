@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
-#[Fillable(['workspace_id', 'name', 'url', 'method', 'interval_seconds', 'timeout_ms', 'status_min', 'status_max', 'enabled', 'next_check_at', 'failure_threshold', 'recovery_threshold'])]
+#[Fillable(['workspace_id', 'name', 'url', 'method', 'interval_seconds', 'timeout_ms', 'status_min', 'status_max', 'enabled', 'next_check_at', 'failure_threshold', 'recovery_threshold', 'latency_threshold_ms', 'degraded_threshold'])]
 class Monitor extends Model
 {
     use HasUlids;
