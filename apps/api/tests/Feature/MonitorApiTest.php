@@ -128,7 +128,7 @@ class MonitorApiTest extends TestCase
         $this->actingAs($this->as(Role::Owner), 'sanctum');
         $ok = ['name' => 'Home', 'url' => 'https://example.com'];
         foreach ([
-            ['url' => 'ftp://example.com'], ['url' => 'javascript:alert(1)'], ['url' => 'https://user:pw@example.com'], ['url' => 'https://'],
+            ['url' => 'ftp://example.com'], ['url' => ['x']], ['name' => ['x']], ['url' => 'javascript:alert(1)'], ['url' => 'https://user:pw@example.com'], ['url' => 'https://'],
             ['url' => 'https://example.com/'.str_repeat('a', 2100)], ['method' => 'POST'], ['interval_seconds' => 10], ['timeout_ms' => 500],
             ['timeout_ms' => 60000], ['timeout_ms' => 40000, 'interval_seconds' => 30], ['status_min' => 99], ['status_min' => 500, 'status_max' => 400], ['name' => ''],
         ] as $bad) {

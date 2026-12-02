@@ -11,7 +11,7 @@ enum Role: string
 
     public function canEditMonitors(): bool
     {
-        return $this !== self::Viewer;
+        return in_array($this, [self::Owner, self::Admin, self::Editor], true);
     }
 
     public function canManageMembers(): bool

@@ -87,7 +87,11 @@ class MonitorController extends Controller
     public function destroy(Request $request, Workspace $workspace, Monitor $monitor): JsonResponse
     {
         $this->editor($request, $workspace);
-        $monitor->delete(); // checks, runs, state events and incidents go with it
+        DB::transaction(function () use ($monitor) {
+            // Lock order is run, then monitor (as ingest does); the cascade needs the runs, so take them first.
+            CheckRun::where('monitor_id', $monitor->id)->whereIn('status', ['queued', 'leased'])->lock('for update')->get();
+            $monitor->delete(); // checks, runs, state events and incidents go with it
+        });
 
         return response()->json(null, 204);
     }
@@ -172,7 +176,7 @@ class MonitorController extends Controller
 
         return $request->validate([
             'name' => [$req, 'string', 'max:120'],
-            'url' => [$req, 'string', 'max:2048', $this->httpUrl()],
+            'url' => ['bail', $req, 'string', 'max:2048', $this->httpUrl()],
             'method' => ['sometimes', Rule::in(['GET', 'HEAD'])],
             'interval_seconds' => ['sometimes', 'integer', Rule::in([30, 60, 300])],
             'timeout_ms' => ['sometimes', 'integer', 'between:1000,30000'],
