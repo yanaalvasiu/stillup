@@ -10,6 +10,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Laravel\Sanctum\PersonalAccessToken;
 
 class AuthController extends Controller
 {
@@ -23,6 +24,7 @@ class AuthController extends Controller
     /** Creates the first owner. Open only while no user exists. */
     public function setup(Request $request): JsonResponse
     {
+        $this->requireSession($request);
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email:rfc', 'max:255'],
@@ -52,6 +54,7 @@ class AuthController extends Controller
 
     public function login(Request $request): JsonResponse
     {
+        $this->requireSession($request);
         $credentials = $request->validate(['email' => ['required', 'email'], 'password' => ['required', 'string']]);
 
         if (! Auth::guard('web')->attempt($credentials)) {
@@ -64,9 +67,13 @@ class AuthController extends Controller
 
     public function logout(Request $request): JsonResponse
     {
-        Auth::guard('web')->logout();
-        $request->session()->invalidate();
-        $request->session()->regenerateToken();
+        if ($request->hasSession()) {
+            Auth::guard('web')->logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+        } elseif (($token = $request->user()->currentAccessToken()) instanceof PersonalAccessToken) {
+            $token->delete();
+        }
 
         return response()->json(null, 204);
     }
@@ -74,6 +81,12 @@ class AuthController extends Controller
     public function me(Request $request): JsonResponse
     {
         return response()->json(['data' => $this->present($request->user())]);
+    }
+
+    /** Sanctum only starts a session for origins in SANCTUM_STATEFUL_DOMAINS; fail before any write. */
+    private function requireSession(Request $request): void
+    {
+        abort_unless($request->hasSession(), 400, 'Request origin is not a stateful domain. Add it to SANCTUM_STATEFUL_DOMAINS.');
     }
 
     private function present(User $user): array

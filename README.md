@@ -34,7 +34,7 @@ Add a URL, get alerted when it goes down, and publish a status page your users c
 | Health endpoints (`/api/v1/health/live`, `/api/v1/health/ready`) | Done |
 | Public status page UI (sample data) | Done |
 | Docker Compose stack and CI | Done, images not yet build-tested |
-| Auth, workspaces and roles, OpenAPI starter | Done |
+| Auth, workspaces, roles, OpenAPI starter | Done (member invitations pending) |
 | HTTP checks, incidents and state machine | Planned |
 | Email, Telegram, Discord and webhook alerts | Planned |
 | Custom domains, manual incidents, subscribers | Planned |

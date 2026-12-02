@@ -73,6 +73,7 @@ paths:
           content:
             application/json:
               example: { data: { id: 01JABC, name: Ada, email: ada@example.com, workspaces: [{ id: 01JDEF, name: Acme, role: owner }] } }
+        '400': { $ref: '#/components/responses/BadOrigin' }
         '409':
           description: Already installed.
           content:
@@ -97,14 +98,15 @@ paths:
           content:
             application/json:
               example: { data: { id: 01JABC, name: Ada, email: ada@example.com, workspaces: [{ id: 01JDEF, name: Acme, role: owner }] } }
+        '400': { $ref: '#/components/responses/BadOrigin' }
         '422': { $ref: '#/components/responses/Validation' }
         '429': { $ref: '#/components/responses/TooMany' }
   /auth/logout:
     post:
       tags: [Auth]
       summary: Sign out
-      description: Auth required (session).
-      security: [{ session: [] }]
+      description: Auth required. Session cookie (ends the session) or bearer token (revokes that token).
+      security: [{ session: [] }, { bearer: [] }]
       responses:
         '204': { description: Signed out. }
         '401': { $ref: '#/components/responses/Unauthenticated' }
@@ -183,9 +185,12 @@ paths:
               example: { message: A workspace must keep at least one owner. }
 components:
   securitySchemes:
-    session: { type: apiKey, in: cookie, name: stillup_session }
+    session: { type: apiKey, in: cookie, name: stillup-session }
     bearer: { type: http, scheme: bearer }
   responses:
+    BadOrigin:
+      description: Request origin is not in SANCTUM_STATEFUL_DOMAINS, so no session exists. Nothing was written.
+      content: { application/json: { example: { message: Request origin is not a stateful domain. Add it to SANCTUM_STATEFUL_DOMAINS. } } }
     Unauthenticated:
       description: Not signed in.
       content: { application/json: { example: { message: Unauthenticated. } } }
