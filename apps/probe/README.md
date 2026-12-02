@@ -19,7 +19,7 @@ Contract: `GET /probes/jobs` and `POST /probes/results` in `packages/contracts/o
 
 ## Not yet
 
-Keyword/JSON assertions, POST checks, custom headers and credentials, per-target limits, a compose service (the Laravel endpoints are not built yet), and checking private targets (v2).
+Keyword/JSON assertions, POST checks, custom headers and credentials, per-target limits, and checking private targets (v2).
 
 ```bash
 cd apps/probe && go vet ./... && go test -race ./...
