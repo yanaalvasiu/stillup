@@ -153,6 +153,30 @@ class MonitorController extends Controller
         ]);
     }
 
+    /** UTC buckets in [from, to), oldest first. Range-bounded (744 hours or 366 days), not paginated. */
+    public function rollups(Request $request, Workspace $workspace, Monitor $monitor): JsonResponse
+    {
+        $this->actor($request, $workspace);
+        $v = $request->validate(['period' => ['required', Rule::in(['hour', 'day'])], 'from' => 'date', 'to' => 'date']);
+        $now = CarbonImmutable::now();
+        $to = isset($v['to']) ? CarbonImmutable::parse($v['to']) : $now;
+        $from = isset($v['from']) ? CarbonImmutable::parse($v['from']) : ($v['period'] === 'hour' ? $to->subDay() : $to->subDays(30));
+        $max = $v['period'] === 'hour' ? 744 : 366;
+        if ($from >= $to || ($to->getTimestamp() - $from->getTimestamp()) / ($v['period'] === 'hour' ? 3600 : 86400) > $max) {
+            throw ValidationException::withMessages(['from' => ["The range must be positive and at most $max {$v['period']}s."]]);
+        }
+        $rows = DB::table('monitor_rollups')->where('monitor_id', $monitor->id)->where('period', $v['period'])
+            ->where('bucket_start', '>=', $from)->where('bucket_start', '<', $to)->orderBy('bucket_start')->get();
+
+        return response()->json(['data' => $rows->map(fn ($r) => [
+            'bucket_start' => CarbonImmutable::parse($r->bucket_start)->utc()->toIso8601ZuluString(),
+            'window_seconds' => $r->window_seconds, 'known_seconds' => $r->known_seconds, 'downtime_seconds' => $r->downtime_seconds,
+            'uptime_pct' => $r->known_seconds ? round(($r->known_seconds - $r->downtime_seconds) / $r->known_seconds * 100, 3) : null,
+            'checks_up' => $r->checks_up, 'checks_down' => $r->checks_down, 'checks_unknown' => $r->checks_unknown,
+            'latency_avg_ms' => $r->checks_up ? (int) round($r->latency_sum_ms / $r->checks_up) : null, 'latency_max_ms' => $r->latency_max_ms,
+        ])->all()]);
+    }
+
     private function editor(Request $request, Workspace $workspace): void
     {
         abort_unless($this->actor($request, $workspace)->role->canEditMonitors(), 403);

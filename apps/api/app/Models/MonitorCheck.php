@@ -13,6 +13,6 @@ class MonitorCheck extends Model
 
     protected function casts(): array
     {
-        return ['observed_at' => 'immutable_datetime'];
+        return ['observed_at' => 'immutable_datetime', 'clamped_at' => 'immutable_datetime'];
     }
 }
