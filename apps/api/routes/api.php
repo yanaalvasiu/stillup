@@ -1,12 +1,26 @@
 <?php
 
+use App\Http\Controllers\AuthController;
 use App\Http\Controllers\HealthController;
-use Illuminate\Http\Request;
+use App\Http\Controllers\WorkspaceMemberController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
     Route::get('health/live', [HealthController::class, 'live']);
     Route::get('health/ready', [HealthController::class, 'ready']);
 
-    Route::get('user', fn (Request $request) => $request->user())->middleware('auth:sanctum');
+    Route::get('setup', [AuthController::class, 'setupStatus']);
+    Route::post('setup', [AuthController::class, 'setup'])->middleware('throttle:5,1,setup');
+    Route::post('auth/login', [AuthController::class, 'login'])->middleware('throttle:5,1,login');
+
+    Route::middleware('auth:sanctum')->group(function () {
+        Route::post('auth/logout', [AuthController::class, 'logout']);
+        Route::get('user', [AuthController::class, 'me']);
+
+        Route::scopeBindings()->prefix('workspaces/{workspace}/members')->group(function () {
+            Route::get('/', [WorkspaceMemberController::class, 'index']);
+            Route::patch('{member}', [WorkspaceMemberController::class, 'update']);
+            Route::delete('{member}', [WorkspaceMemberController::class, 'destroy']);
+        });
+    });
 });

@@ -16,6 +16,7 @@ jobs:
           --health-cmd "pg_isready -U stillup" --health-interval 5s --health-retries 10
     env:
       DB_HOST: 127.0.0.1
+      DB_DATABASE: stillup_test
       DB_USERNAME: stillup
       DB_PASSWORD: ci
     steps:
