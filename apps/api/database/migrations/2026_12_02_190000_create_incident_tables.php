@@ -12,8 +12,8 @@ return new class extends Migration
         // `unknown` is derived (Monitor::effectiveState), never stored.
         Schema::table('monitors', function (Blueprint $table) {
             $table->string('current_state', 16)->default('pending');
-            $table->unsignedSmallInteger('consecutive_failures')->default(0);
-            $table->unsignedSmallInteger('consecutive_successes')->default(0);
+            $table->unsignedInteger('consecutive_failures')->default(0);
+            $table->unsignedInteger('consecutive_successes')->default(0);
             $table->timestampTz('first_failure_at')->nullable();
             $table->timestampTz('first_success_at')->nullable();
             $table->timestampTz('last_scheduled_at')->nullable(); // server-owned ordering key; late results are ignored

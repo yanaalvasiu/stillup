@@ -139,6 +139,13 @@ class StateMachineTest extends TestCase
         $this->assertSame('suspect', $this->state());
     }
 
+    public function test_counters_survive_months_of_healthy_checks(): void
+    {
+        $this->m->forceFill(['current_state' => 'up', 'consecutive_successes' => 40000])->save(); // beyond smallint
+        $this->report('U', 0);
+        $this->assertSame(40001, $this->m->fresh()->consecutive_successes);
+    }
+
     public function test_duplicate_post_is_not_counted_twice(): void
     {
         $at = $this->t0;
