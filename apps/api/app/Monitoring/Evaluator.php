@@ -36,13 +36,13 @@ class Evaluator
         $m->last_scheduled_at = $run->scheduled_at;
         $m->last_observed_at = $at;
 
-        $check->outcome === 'down' ? $this->failure($m, $run, $at) : $this->success($m, $run, $at);
+        $check->outcome === 'down' ? $this->failure($m, $run, $at) : $this->success($m, $run, $at, $check->total_ms);
         $m->save();
     }
 
     private function failure(Monitor $m, CheckRun $run, CarbonImmutable $at): void
     {
-        $m->consecutive_successes = 0;
+        $m->consecutive_successes = $m->consecutive_slow = $m->consecutive_fast = 0;
         $m->first_success_at = null;
         $m->consecutive_failures++;
         if ($m->consecutive_failures === 1) {
@@ -59,7 +59,7 @@ class Evaluator
         }
     }
 
-    private function success(Monitor $m, CheckRun $run, CarbonImmutable $at): void
+    private function success(Monitor $m, CheckRun $run, CarbonImmutable $at, ?int $totalMs): void
     {
         $m->consecutive_failures = 0;
         $m->first_failure_at = null;
@@ -69,11 +69,29 @@ class Evaluator
         }
 
         if (! in_array($m->current_state, ['down', 'recovering'], true)) {
-            $this->move($m, 'up', $at, 'check passed', $run); // also clears suspicion
+            $this->latency($m, $run, $at, $totalMs); // also clears suspicion
         } elseif ($m->consecutive_successes >= $m->recovery_threshold) {
             $this->resolve($m, $run);
         } else {
             $this->move($m, 'recovering', $at, 'first success', $run);
+        }
+    }
+
+    /** Up or degraded for a passing check: degraded after degraded_threshold slow checks in a row, back to up after recovery_threshold fast ones. */
+    private function latency(Monitor $m, CheckRun $run, CarbonImmutable $at, ?int $totalMs): void
+    {
+        $slow = $m->latency_threshold_ms !== null && $totalMs !== null && $totalMs > $m->latency_threshold_ms;
+        $m->consecutive_slow = $slow ? $m->consecutive_slow + 1 : 0;
+        $m->consecutive_fast = $slow ? 0 : $m->consecutive_fast + 1;
+
+        if ($m->current_state === 'degraded') {
+            if ($m->consecutive_fast >= $m->recovery_threshold) {
+                $this->move($m, 'up', $at, 'latency recovered', $run);
+            }
+        } elseif ($m->consecutive_slow >= $m->degraded_threshold) {
+            $this->move($m, 'degraded', $at, 'latency threshold reached', $run);
+        } else {
+            $this->move($m, 'up', $at, 'check passed', $run);
         }
     }
 

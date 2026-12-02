@@ -22,6 +22,11 @@ class Workspace extends Model
         return $this->hasMany(Monitor::class);
     }
 
+    public function incidents(): HasMany
+    {
+        return $this->hasMany(Incident::class);
+    }
+
     public function members(): HasMany
     {
         return $this->hasMany(WorkspaceMember::class);

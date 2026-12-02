@@ -36,13 +36,13 @@ class StateMachineTest extends TestCase
     }
 
     /** Posts one result for a freshly leased run scheduled at $t0 + $slot seconds. */
-    private function report(string $c, int $slot, array $run = []): ?string
+    private function report(string $c, int $slot, array $run = [], int $ms = 0): ?string
     {
         $at = $this->t0->addSeconds($slot);
         $r = CheckRun::create($run + ['monitor_id' => $this->m->id, 'scheduled_at' => $at, 'revision' => 1, 'deadline_at' => $at->addHour(),
             'status' => 'leased', 'probe_id' => $this->probe->id, 'attempt' => 1, 'lease_expires_at' => $at->addHour()]);
         $d = ['run_id' => $r->id, 'attempt' => 1, 'outcome' => ['U' => 'up', 'D' => 'down', '?' => 'unknown'][$c], 'observed_at' => $at,
-            'dns_ms' => 0, 'connect_ms' => 0, 'tls_ms' => 0, 'ttfb_ms' => 0, 'total_ms' => 0];
+            'dns_ms' => 0, 'connect_ms' => 0, 'tls_ms' => 0, 'ttfb_ms' => 0, 'total_ms' => $ms];
 
         return (new ProbeQueue)->record($this->probe, $d, $at);
     }
@@ -216,5 +216,71 @@ class StateMachineTest extends TestCase
         $r = Availability::forMonitor($this->m->fresh(), $this->t0, $this->t0->addSeconds(360));
         $this->assertSame(180.0, (float) $r['downtime_seconds'], 'down from the first failure (60s) to first success (240s)');
         $this->assertLessThan(100, $r['uptime_pct']);
+    }
+
+    public function test_slow_checks_degrade_and_fast_ones_recover_without_an_incident(): void
+    {
+        $this->m->update(['latency_threshold_ms' => 500]);
+        foreach ([900, 900, 100] as $i => $ms) { // slow streak broken before 3
+            $this->report('U', $i * 60, ms: $ms);
+        }
+        $this->assertSame('up', $this->state());
+
+        foreach ([900, 900, 900] as $i => $ms) {
+            $this->report('U', (3 + $i) * 60, ms: $ms);
+        }
+        $this->assertSame('degraded', $this->state());
+
+        $this->report('U', 6 * 60, ms: 100);
+        $this->assertSame('degraded', $this->state(), 'one fast check is below recovery_threshold');
+        $this->report('U', 7 * 60, ms: 100);
+        $this->assertSame('up', $this->state());
+        $this->assertSame(0, Incident::count());
+    }
+
+    public function test_degraded_is_off_without_a_threshold_and_is_not_downtime(): void
+    {
+        $this->report('U', 0, ms: 99999);
+        $this->report('U', 60, ms: 99999);
+        $this->report('U', 120, ms: 99999);
+        $this->assertSame('up', $this->state());
+
+        $this->m->update(['latency_threshold_ms' => 1]);
+        $this->feedSlow(3, 180);
+        $this->assertSame('degraded', $this->state());
+        $r = Availability::forMonitor($this->m->fresh(), $this->t0, $this->t0->addSeconds(360));
+        $this->assertSame(0, $r['downtime_seconds']);
+    }
+
+    private function feedSlow(int $n, int $from): void
+    {
+        for ($i = 0; $i < $n; $i++) {
+            $this->report('U', $from + $i * 60, ms: 50);
+        }
+    }
+
+    public function test_failure_from_degraded_goes_suspect(): void
+    {
+        $this->m->update(['latency_threshold_ms' => 1]);
+        $this->feedSlow(3, 0);
+        $this->report('D', 180);
+        $this->assertSame('suspect', $this->state());
+    }
+
+    public function test_paused_time_is_excluded_from_availability(): void
+    {
+        // Observations at 0 and 60 cover 0..180 (cap 120). Paused 100..300 removes 80s of that and 200s of the 600s window.
+        $r = Availability::compute([0, 60], 120, [], 0, 600, [[100, 300]]);
+        $this->assertSame([400, 100, 100.0], [$r['window_seconds'], $r['known_seconds'], $r['uptime_pct']]);
+        $this->assertSame(300, $r['unknown_seconds']);
+    }
+
+    public function test_pause_and_resume_events_become_excluded_time(): void
+    {
+        $this->feed('UU');
+        MonitorStateEvent::create(['monitor_id' => $this->m->id, 'old_state' => 'up', 'new_state' => 'paused', 'effective_at' => $this->t0->addSeconds(100), 'reason' => 't']);
+        MonitorStateEvent::create(['monitor_id' => $this->m->id, 'old_state' => 'paused', 'new_state' => 'pending', 'effective_at' => $this->t0->addSeconds(300), 'reason' => 't']);
+        $r = Availability::forMonitor($this->m->fresh(), $this->t0, $this->t0->addSeconds(600));
+        $this->assertSame([400, 100], [$r['window_seconds'], $r['known_seconds']]);
     }
 }

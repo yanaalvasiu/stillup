@@ -14,6 +14,7 @@ tags:
   - name: Auth
   - name: Members
   - name: Monitors
+  - name: Incidents
   - name: Probes
 paths:
   /health/live:
@@ -335,13 +336,13 @@ paths:
           description: Monitors by name.
           content:
             application/json:
-              example: { data: [{ id: 01JMON, name: Homepage, url: 'https://example.com', method: GET, interval_seconds: 60, timeout_ms: 10000, status_min: 200, status_max: 299, enabled: true, state: up, last_check: { outcome: up, error_class: null, status_code: 200, total_ms: 96, observed_at: '2026-01-01T00:00:05Z' } }] }
+              example: { data: [{ id: 01JMON, name: Homepage, url: 'https://example.com', method: GET, interval_seconds: 60, timeout_ms: 10000, status_min: 200, status_max: 299, latency_threshold_ms: null, degraded_threshold: 3, enabled: true, state: up, last_check: { outcome: up, error_class: null, status_code: 200, total_ms: 96, observed_at: '2026-01-01T00:00:05Z' } }] }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '404': { $ref: '#/components/responses/NotFound' }
     post:
       tags: [Monitors]
       summary: Create a monitor
-      description: Auth required. Owner, admin or editor. The first check is queued immediately. Defaults are method GET, interval 60, timeout 10000, status 200 to 299. Interval is 30, 60 or 300 seconds; timeout is 1000 to 30000 ms and shorter than the interval.
+      description: Auth required. Owner, admin or editor. The first check is queued immediately. Defaults are method GET, interval 60, timeout 10000, status 200 to 299. Interval is 30, 60 or 300 seconds; timeout is 1000 to 30000 ms and shorter than the interval. Optional `latency_threshold_ms` (1 to 600000, null turns degraded off) and `degraded_threshold` (1 to 100, default 3) set the degraded state; see docs/monitoring.md.
       security: [{ session: [] }, { bearer: [] }]
       requestBody:
         required: true
@@ -353,7 +354,7 @@ paths:
           description: Created.
           content:
             application/json:
-              example: { data: { id: 01JMON, name: Homepage, url: 'https://example.com', method: GET, interval_seconds: 60, timeout_ms: 10000, status_min: 200, status_max: 299, enabled: true, state: up, last_check: { outcome: up, error_class: null, status_code: 200, total_ms: 96, observed_at: '2026-01-01T00:00:05Z' } } }
+              example: { data: { id: 01JMON, name: Homepage, url: 'https://example.com', method: GET, interval_seconds: 60, timeout_ms: 10000, status_min: 200, status_max: 299, latency_threshold_ms: null, degraded_threshold: 3, enabled: true, state: up, last_check: { outcome: up, error_class: null, status_code: 200, total_ms: 96, observed_at: '2026-01-01T00:00:05Z' } } }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -390,7 +391,7 @@ paths:
           description: Updated.
           content:
             application/json:
-              example: { data: { id: 01JMON, name: Homepage, url: 'https://example.com', method: GET, interval_seconds: 60, timeout_ms: 10000, status_min: 200, status_max: 299, enabled: true, state: up, last_check: { outcome: up, error_class: null, status_code: 200, total_ms: 96, observed_at: '2026-01-01T00:00:05Z' } } }
+              example: { data: { id: 01JMON, name: Homepage, url: 'https://example.com', method: GET, interval_seconds: 60, timeout_ms: 10000, status_min: 200, status_max: 299, latency_threshold_ms: null, degraded_threshold: 3, enabled: true, state: up, last_check: { outcome: up, error_class: null, status_code: 200, total_ms: 96, observed_at: '2026-01-01T00:00:05Z' } } }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -461,6 +462,80 @@ paths:
               example: { data: [{ id: 01JCHK, outcome: down, error_class: status, status_code: 503, observed_at: '2026-01-01T00:00:05Z', dns_ms: 4, connect_ms: 12, tls_ms: 30, ttfb_ms: 95, total_ms: 96 }], meta: { next_cursor: eyJ..., prev_cursor: null } }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Validation' }
+  /workspaces/{workspace}/incidents:
+    parameters:
+      - { name: workspace, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [Incidents]
+      summary: List incidents
+      description: Auth required. Any member role. Newest first by `started_at`, cursor paginated. `next_cursor` fetches older incidents and `prev_cursor` newer ones; both are opaque and null at the ends. Pass one back as `cursor`.
+      security: [{ session: [] }, { bearer: [] }]
+      parameters:
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
+        - { name: cursor, in: query, schema: { type: string } }
+        - { name: status, in: query, schema: { type: string, enum: [open, acknowledged, resolved] } }
+        - { name: monitor_id, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: A page of incidents.
+          content:
+            application/json:
+              example: { data: [{ id: 01JINC, monitor_id: 01JMON, condition: down, status: open, severity: major, started_at: '2026-01-01T00:00:00Z', acknowledged_at: null, acknowledged_by: null, resolved_at: null }], meta: { next_cursor: null, prev_cursor: null } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Validation' }
+  /workspaces/{workspace}/incidents/{incident}/acknowledge:
+    parameters:
+      - { name: workspace, in: path, required: true, schema: { type: string } }
+      - { name: incident, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [Incidents]
+      summary: Acknowledge an incident
+      description: Auth required. Owner, admin or editor. Only an open incident can be acknowledged; anything else is 409. Optional body `comment` (max 1000).
+      security: [{ session: [] }, { bearer: [] }]
+      requestBody:
+        content:
+          application/json:
+            example: { comment: Looking into it. }
+      responses:
+        '200':
+          description: The incident.
+          content:
+            application/json:
+              example: { data: { id: 01JINC, monitor_id: 01JMON, condition: down, status: acknowledged, severity: major, started_at: '2026-01-01T00:00:00Z', acknowledged_at: '2026-01-01T00:05:00Z', acknowledged_by: 01JUSR, resolved_at: null } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Already acknowledged or resolved.
+          content: { application/json: { example: { message: Incident is already acknowledged. } } }
+        '422': { $ref: '#/components/responses/Validation' }
+  /workspaces/{workspace}/incidents/{incident}/resolve:
+    parameters:
+      - { name: workspace, in: path, required: true, schema: { type: string } }
+      - { name: incident, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [Incidents]
+      summary: Resolve an incident by hand
+      description: Auth required. Owner, admin or editor. Only the incident changes; recorded downtime and the monitor's state are untouched, so a monitor that is still down stays down, with no new incident for it. A resolved incident gives 409. Optional body `comment` (max 1000).
+      security: [{ session: [] }, { bearer: [] }]
+      requestBody:
+        content:
+          application/json:
+            example: { comment: Fixed upstream. }
+      responses:
+        '200':
+          description: The incident.
+          content:
+            application/json:
+              example: { data: { id: 01JINC, monitor_id: 01JMON, condition: down, status: resolved, severity: major, started_at: '2026-01-01T00:00:00Z', acknowledged_at: null, acknowledged_by: null, resolved_at: '2026-01-01T00:10:00Z' } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Already resolved.
+          content: { application/json: { example: { message: Incident is already resolved. } } }
         '422': { $ref: '#/components/responses/Validation' }
   /probes/jobs:
     get:

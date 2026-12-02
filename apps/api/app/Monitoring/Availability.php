@@ -9,7 +9,8 @@ use Carbon\CarbonImmutable;
 
 /**
  * uptime = (known - downtime) / known. Only up/down observations count; each covers time until the
- * next one, at most 2x the interval. Everything else is unknown. No known time gives null, never 100%.
+ * next one, at most 2x the interval. Everything else is unknown, except paused time, which is excluded.
+ * No known time gives null, never 100%.
  * shortcut: loads every check in the window; use hourly/daily rollups when volume needs it.
  */
 class Availability
@@ -23,10 +24,16 @@ class Availability
         $events = MonitorStateEvent::where('monitor_id', $m->id)->where('effective_at', '<=', $to)
             ->orderBy('effective_at')->orderBy('id')->get(['new_state', 'effective_at']);
 
-        $down = [];
-        $since = null;
+        $down = $paused = [];
+        $since = $pausedSince = null;
         foreach ($events as $e) {
             $t = $e->effective_at->getTimestamp();
+            if ($e->new_state === 'paused' && $pausedSince === null) {
+                $pausedSince = $t;
+            } elseif ($e->new_state !== 'paused' && $pausedSince !== null) {
+                $paused[] = [$pausedSince, $t];
+                $pausedSince = null;
+            }
             if ($e->new_state === 'down' && $since === null) {
                 $since = $t;
             } elseif ($e->new_state !== 'down' && $since !== null) {
@@ -38,12 +45,17 @@ class Availability
             $down[] = [$since, $to->getTimestamp()];
         }
 
-        return self::compute($obs, $cap, $down, $from->getTimestamp(), $to->getTimestamp());
+        if ($pausedSince !== null) {
+            $paused[] = [$pausedSince, $to->getTimestamp()];
+        }
+
+        return self::compute($obs, $cap, $down, $from->getTimestamp(), $to->getTimestamp(), $paused);
     }
 
-    /** Pure core. $obs: sorted observation timestamps; $down: [start, end] intervals; all in unix seconds. */
-    public static function compute(array $obs, int $cap, array $down, int $from, int $to): array
+    /** Pure core. $obs: sorted observation timestamps; $down and $excluded (paused): disjoint [start, end] intervals; all in unix seconds. */
+    public static function compute(array $obs, int $cap, array $down, int $from, int $to, array $excluded = []): array
     {
+        $overlap = fn (int $a, int $b) => array_sum(array_map(fn ($x) => max(0, min($b, $x[1]) - max($a, $x[0])), $excluded));
         $known = $downtime = 0;
         foreach ($obs as $i => $t) {
             $end = min($obs[$i + 1] ?? PHP_INT_MAX, $t + $cap);
@@ -51,12 +63,12 @@ class Availability
             if ($b <= $a) {
                 continue;
             }
-            $known += $b - $a;
+            $known += $b - $a - $overlap($a, $b);
             foreach ($down as [$ds, $de]) {
                 $downtime += max(0, min($b, $de) - max($a, $ds));
             }
         }
-        $window = max(0, $to - $from);
+        $window = max(0, $to - $from) - $overlap($from, $to); // paused time is out of the window, not unknown
 
         return [
             'window_seconds' => $window, 'known_seconds' => $known, 'downtime_seconds' => $downtime,
