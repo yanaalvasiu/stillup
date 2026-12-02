@@ -73,7 +73,7 @@ services:
     restart: unless-stopped
     environment:
       PROBE_API_URL: http://proxy/api/v1
-      PROBE_TOKEN: ${PROBE_TOKEN:?run probes:create and set PROBE_TOKEN in .env}
+      PROBE_TOKEN: ${PROBE_TOKEN:-}
     networks: [edge]
     depends_on: [proxy]
 

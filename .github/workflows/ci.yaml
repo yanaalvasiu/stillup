@@ -48,3 +48,19 @@ jobs:
         with: { go-version-file: apps/probe/go.mod }
       - run: go vet ./...
       - run: go test -race ./...
+
+  compose:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Write .env
+        run: |
+          cp .env.example .env
+          sed -i "s|^APP_KEY=.*|APP_KEY=base64:$(openssl rand -base64 32)|; s|^DB_PASSWORD=.*|DB_PASSWORD=$(openssl rand -hex 24)|; s|^HTTP_PORT=.*|HTTP_PORT=8080|; s|^SANCTUM_STATEFUL_DOMAINS=.*|SANCTUM_STATEFUL_DOMAINS=localhost:8080|" .env
+      - run: docker compose up -d --build
+      - run: docker compose run --rm api php artisan migrate --force
+      - name: Ready through the proxy
+        run: curl --fail --retry 15 --retry-delay 3 --retry-connrefused http://localhost:8080/api/v1/health/ready
+      - name: Logs on failure
+        if: failure()
+        run: docker compose logs --no-color
