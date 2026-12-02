@@ -88,15 +88,16 @@ class MaintenanceWindowTest extends TestCase
         $w = MaintenanceWindow::create(['monitor_id' => $this->m->id, 'starts_at' => $this->now->subMinute(), 'ends_at' => $this->now->addHour()]);
         $this->deleteJson($this->url(null, "/{$w->id}"))->assertStatus(409);
 
-        $this->postJson($this->url(), $this->body('-2 hours', '+1 hour'))->assertStatus(422);
-        $this->postJson($this->url(), $this->body('-30 seconds', '+1 hour'))->assertCreated();
+        $this->postJson($this->url(), $this->body('-2 hours', '+1 hour'))->assertStatus(422)->assertJsonValidationErrors('starts_at');
+        $res = $this->postJson($this->url(), $this->body('-30 seconds', '+1 hour'))->assertCreated();
+        $this->assertSame($this->now->toIso8601ZuluString(), $res->json('data.starts_at'), 'a start inside the grace minute is stored as now');
     }
 
     public function test_validates_order_and_maximum_length(): void
     {
         $this->as(Role::Owner);
         $this->postJson($this->url(), $this->body('+2 hours', '+1 hour'))->assertStatus(422);
-        $this->postJson($this->url(), $this->body('+1 hour', '+9 days'))->assertStatus(422);
+        $this->postJson($this->url(), $this->body('+1 hour', '+9 days'))->assertStatus(422)->assertJsonValidationErrors('ends_at');
         $this->postJson($this->url(), ['note' => 'x'])->assertStatus(422);
     }
 
@@ -117,5 +118,21 @@ class MaintenanceWindowTest extends TestCase
         $second = Monitor::create(['workspace_id' => $this->ws->id, 'name' => 'Other site', 'url' => 'https://example.org']);
         $this->deleteJson($this->url($second, "/{$w->id}"))->assertNotFound();
         $this->assertSame(1, MaintenanceWindow::count());
+    }
+
+    public function test_a_running_window_can_be_ended_now_but_not_others(): void
+    {
+        $this->as(Role::Editor);
+        $running = MaintenanceWindow::create(['monitor_id' => $this->m->id, 'starts_at' => $this->now->subMinutes(10), 'ends_at' => $this->now->addDays(2)]);
+        $future = MaintenanceWindow::create(['monitor_id' => $this->m->id, 'starts_at' => $this->now->addHour(), 'ends_at' => $this->now->addHours(2)]);
+        $past = MaintenanceWindow::create(['monitor_id' => $this->m->id, 'starts_at' => $this->now->subHours(2), 'ends_at' => $this->now->subHour()]);
+
+        $this->postJson($this->url(null, "/{$running->id}/end"))->assertOk()->assertJsonPath('data.ends_at', $this->now->toIso8601ZuluString());
+        $this->postJson($this->url(null, "/{$running->id}/end"))->assertStatus(409);
+        $this->postJson($this->url(null, "/{$future->id}/end"))->assertStatus(409);
+        $this->postJson($this->url(null, "/{$past->id}/end"))->assertStatus(409);
+
+        $this->as(Role::Viewer);
+        $this->postJson($this->url(null, "/{$future->id}/end"))->assertForbidden();
     }
 }

@@ -100,6 +100,11 @@ export default function MonitorDetail() {
                 {new Date(w.starts_at).toLocaleString()} – {new Date(w.ends_at).toLocaleString()}
                 {w.note && <span className="text-neutral-500"> · {w.note}</span>}
               </span>
+              {canEdit && new Date(w.starts_at) <= new Date() && (
+                <button type="button" disabled={busy} className="text-neutral-500 hover:text-red-700" onClick={() => void act(async () => { await api(`${base}/maintenance-windows/${w.id}/end`, 'POST'); await load() })}>
+                  End now
+                </button>
+              )}
               {canEdit && new Date(w.starts_at) > new Date() && (
                 <button type="button" disabled={busy} className="text-neutral-500 hover:text-red-700" onClick={() => void act(async () => { await api(`${base}/maintenance-windows/${w.id}`, 'DELETE'); await load() })}>
                   Cancel

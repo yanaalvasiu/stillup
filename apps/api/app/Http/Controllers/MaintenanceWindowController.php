@@ -9,6 +9,7 @@ use App\Models\Workspace;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Time inside a window is excluded from availability and rollups like paused time. Rollups are final once written, so a window can
@@ -43,10 +44,11 @@ class MaintenanceWindowController extends Controller
 
         // A minute of grace for a form that says "now"; rollups only recompute the last few hours, so that is safe.
         if ($start < $now->subMinute()) {
-            abort(422, 'A maintenance window cannot start in the past.');
+            throw ValidationException::withMessages(['starts_at' => ['A maintenance window cannot start in the past.']]);
         }
+        $start = max($start, $now); // never stored as already begun
         if ($end > $start->addDays(self::MAX_DAYS)) {
-            abort(422, 'A maintenance window can last at most '.self::MAX_DAYS.' days.');
+            throw ValidationException::withMessages(['ends_at' => ['A maintenance window can last at most '.self::MAX_DAYS.' days.']]);
         }
 
         $window = $monitor->maintenanceWindows()->create(['starts_at' => $start, 'ends_at' => $end, 'note' => $v['note'] ?? null]);
@@ -61,6 +63,17 @@ class MaintenanceWindowController extends Controller
         $maintenanceWindow->delete();
 
         return response()->json(null, 204);
+    }
+
+    /** Ends a running window now. Only the future part stops being excluded, so recorded rollups stay right. */
+    public function end(Request $request, Workspace $workspace, Monitor $monitor, MaintenanceWindow $maintenanceWindow): JsonResponse
+    {
+        abort_unless($this->actor($request, $workspace)->role->canEditMonitors(), 403);
+        $now = CarbonImmutable::now();
+        abort_unless($maintenanceWindow->starts_at <= $now && $maintenanceWindow->ends_at > $now, 409, 'Only a running window can be ended.');
+        $maintenanceWindow->update(['ends_at' => $now]);
+
+        return response()->json(['data' => $this->present($maintenanceWindow)]);
     }
 
     private function present(MaintenanceWindow $w): array

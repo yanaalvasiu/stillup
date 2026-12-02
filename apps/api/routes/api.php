@@ -52,6 +52,7 @@ Route::prefix('v1')->group(function () {
             Route::get('{monitor}/rollups', [MonitorController::class, 'rollups']);
             Route::get('{monitor}/maintenance-windows', [MaintenanceWindowController::class, 'index']);
             Route::post('{monitor}/maintenance-windows', [MaintenanceWindowController::class, 'store']);
+            Route::post('{monitor}/maintenance-windows/{maintenanceWindow}/end', [MaintenanceWindowController::class, 'end']);
             Route::delete('{monitor}/maintenance-windows/{maintenanceWindow}', [MaintenanceWindowController::class, 'destroy']);
         });
 

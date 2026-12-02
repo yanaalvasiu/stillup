@@ -168,7 +168,7 @@ class StatusPageTest extends TestCase
     public function test_unknown_range_is_rejected(): void
     {
         $this->monitor();
-        $this->getJson($this->url().'?range=1y')->assertStatus(422);
+        $this->getJson($this->url().'?range=1y')->assertStatus(422)->assertJsonValidationErrors('range');
     }
 
     public function test_history_lists_recent_resolved_outages_only_for_published_monitors(): void
