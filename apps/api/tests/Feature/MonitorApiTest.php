@@ -116,7 +116,8 @@ class MonitorApiTest extends TestCase
             'consecutive_failures' => 5, 'workspace_id' => Workspace::create(['name' => 'Evil'])->id, 'next_check_at' => '2030-01-01',
         ])->assertCreated();
 
-        $res->assertJsonPath('data.state', 'pending')->assertJsonPath('data.interval_seconds', 60)->assertJsonPath('data.last_check', null);
+        $res->assertJsonPath('data.state', 'pending')->assertJsonPath('data.interval_seconds', 60)->assertJsonPath('data.last_check', null)
+            ->assertJsonPath('data.degraded_threshold', 3)->assertJsonPath('data.latency_threshold_ms', null);
         $this->assertArrayNotHasKey('consecutive_failures', $res->json('data'));
         $m = Monitor::sole();
         $this->assertSame([$this->ws->id, 'pending', 1, 0], [$m->workspace_id, $m->current_state, $m->revision, $m->consecutive_failures]);

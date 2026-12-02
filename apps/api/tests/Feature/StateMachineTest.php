@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\CheckRun;
 use App\Models\Incident;
+use App\Models\IncidentEvent;
 use App\Models\Monitor;
 use App\Models\MonitorCheck;
 use App\Models\MonitorStateEvent;
@@ -282,5 +283,26 @@ class StateMachineTest extends TestCase
         MonitorStateEvent::create(['monitor_id' => $this->m->id, 'old_state' => 'paused', 'new_state' => 'pending', 'effective_at' => $this->t0->addSeconds(300), 'reason' => 't']);
         $r = Availability::forMonitor($this->m->fresh(), $this->t0, $this->t0->addSeconds(600));
         $this->assertSame([400, 100], [$r['window_seconds'], $r['known_seconds']]);
+    }
+
+    public function test_after_a_manual_resolve_recovery_adds_nothing_and_a_new_outage_opens_a_new_incident(): void
+    {
+        $this->feed('UDDD');
+        $first = Incident::sole();
+        $first->update(['status' => 'resolved', 'resolved_at' => $this->t0->addSeconds(200)]);
+
+        $this->assertSame('down', $this->state(), 'the monitor itself is still down');
+        foreach ([4, 5] as $i) {
+            $this->report('U', $i * 60);
+        }
+        $this->assertSame('up', $this->state());
+        $this->assertSame(1, Incident::count());
+        $this->assertSame(0, IncidentEvent::where('transition', 'resolved')->count());
+
+        foreach ([6, 7, 8] as $i) {
+            $this->report('D', $i * 60);
+        }
+        $this->assertSame(2, Incident::count());
+        $this->assertSame('open', Incident::where('id', '<>', $first->id)->sole()->status);
     }
 }
