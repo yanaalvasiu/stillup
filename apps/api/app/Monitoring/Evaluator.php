@@ -24,7 +24,8 @@ class Evaluator
     public function apply(CheckRun $run, MonitorCheck $check, CarbonImmutable $now): void
     {
         $m = Monitor::whereKey($run->monitor_id)->lock('for update')->first();
-        if ($check->outcome === 'unknown' || $run->revision !== $m->revision) {
+        // Paused or disabled monitors keep recording checks but never change state.
+        if (! $m->enabled || $check->outcome === 'unknown' || $run->revision !== $m->revision) {
             return;
         }
         // Order by the server-owned slot, not the probe's clock: a late result cannot overwrite newer state.
@@ -79,8 +80,11 @@ class Evaluator
     private function open(Monitor $m, CheckRun $run): void
     {
         $started = $m->first_failure_at;
-        $incident = Incident::create(['workspace_id' => $m->workspace_id, 'monitor_id' => $m->id, 'started_at' => $started]);
-        IncidentEvent::create(['incident_id' => $incident->id, 'transition' => 'opened', 'occurred_at' => $started]);
+        // Reuse an unresolved incident (e.g. a monitor resumed from pause while down) instead of tripping the unique index.
+        if (! Incident::where('monitor_id', $m->id)->where('condition', 'down')->where('status', '<>', 'resolved')->exists()) {
+            $incident = Incident::create(['workspace_id' => $m->workspace_id, 'monitor_id' => $m->id, 'started_at' => $started]);
+            IncidentEvent::create(['incident_id' => $incident->id, 'transition' => 'opened', 'occurred_at' => $started]);
+        }
         $this->move($m, 'down', $started, 'failure threshold reached', $run);
     }
 
@@ -95,14 +99,15 @@ class Evaluator
         $this->move($m, 'up', $effective, 'recovery threshold reached', $run);
     }
 
-    private function move(Monitor $m, string $to, CarbonImmutable $effective, string $reason, CheckRun $run): void
+    /** The one place state events are written. $run is null for manual transitions (pause, resume). */
+    public function move(Monitor $m, string $to, CarbonImmutable $effective, string $reason, ?CheckRun $run = null): void
     {
         if ($m->current_state === $to) {
             return;
         }
         MonitorStateEvent::create([
             'monitor_id' => $m->id, 'old_state' => $m->current_state, 'new_state' => $to,
-            'effective_at' => $effective, 'reason' => $reason, 'check_run_id' => $run->id,
+            'effective_at' => $effective, 'reason' => $reason, 'check_run_id' => $run?->id,
         ]);
         $m->current_state = $to;
     }

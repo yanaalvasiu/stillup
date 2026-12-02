@@ -6,6 +6,8 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 #[Fillable(['workspace_id', 'name', 'url', 'method', 'interval_seconds', 'timeout_ms', 'status_min', 'status_max', 'enabled', 'next_check_at', 'failure_threshold', 'recovery_threshold'])]
 class Monitor extends Model
@@ -19,6 +21,16 @@ class Monitor extends Model
             'next_check_at' => 'immutable_datetime', 'first_failure_at' => 'immutable_datetime', 'first_success_at' => 'immutable_datetime',
             'last_scheduled_at' => 'immutable_datetime', 'last_observed_at' => 'immutable_datetime',
         ];
+    }
+
+    public function checks(): HasMany
+    {
+        return $this->hasMany(MonitorCheck::class);
+    }
+
+    public function latestCheck(): HasOne
+    {
+        return $this->hasOne(MonitorCheck::class)->latestOfMany('observed_at');
     }
 
     /** Stored state, except `unknown` when we have no recent up/down observation (a gap over 2x the interval). */

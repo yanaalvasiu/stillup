@@ -3,6 +3,7 @@
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\HealthController;
 use App\Http\Controllers\InvitationController;
+use App\Http\Controllers\MonitorController;
 use App\Http\Controllers\ProbeController;
 use App\Http\Controllers\WorkspaceMemberController;
 use App\Http\Middleware\AuthenticateProbe;
@@ -32,6 +33,17 @@ Route::prefix('v1')->group(function () {
             Route::get('/', [InvitationController::class, 'index']);
             Route::post('/', [InvitationController::class, 'store']);
             Route::delete('{invitation}', [InvitationController::class, 'destroy']);
+        });
+
+        Route::scopeBindings()->prefix('workspaces/{workspace}/monitors')->group(function () {
+            Route::get('/', [MonitorController::class, 'index']);
+            Route::post('/', [MonitorController::class, 'store']);
+            Route::get('{monitor}', [MonitorController::class, 'show']);
+            Route::patch('{monitor}', [MonitorController::class, 'update']);
+            Route::delete('{monitor}', [MonitorController::class, 'destroy']);
+            Route::post('{monitor}/pause', [MonitorController::class, 'pause']);
+            Route::post('{monitor}/resume', [MonitorController::class, 'resume']);
+            Route::get('{monitor}/checks', [MonitorController::class, 'checks']);
         });
 
         Route::scopeBindings()->prefix('workspaces/{workspace}/members')->group(function () {
