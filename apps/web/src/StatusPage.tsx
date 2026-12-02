@@ -7,7 +7,14 @@ export type Component = { name: string; state: Day; uptime_pct: number | null; d
 
 const label: Record<Day, string> = { ok: 'Operational', degraded: 'Degraded', down: 'Outage', unknown: 'No data' }
 const bar: Record<Day, string> = { ok: 'bg-ok', degraded: 'bg-warn', down: 'bg-bad', unknown: 'bg-neutral-200' }
-const text: Record<Day, string> = { ok: 'text-emerald-700', degraded: 'text-amber-700', down: 'text-red-600', unknown: 'text-neutral-500' }
+const tag: Record<Day, string> = { ok: 'bg-emerald-100 text-emerald-700', degraded: 'bg-amber-100 text-amber-700', down: 'bg-red-100 text-red-700', unknown: 'bg-neutral-100 text-neutral-500' }
+// Left accent and tint follow the state; healthy cards stay white.
+const card: Record<Day, string> = {
+  ok: 'border-neutral-200 border-l-ok bg-white',
+  degraded: 'border-amber-200 border-l-warn bg-amber-50/60',
+  down: 'border-red-200 border-l-bad bg-red-50/60',
+  unknown: 'border-neutral-200 border-l-neutral-300 bg-white',
+}
 
 type Overall = { dot: string; headline: string; note: string }
 
@@ -61,17 +68,19 @@ export default function StatusPage() {
         </section>
 
         {items.length > 0 && (
-          <ul className="mt-10 divide-y divide-neutral-200/80 overflow-hidden rounded-2xl bg-white shadow-[0_0_0_1px_rgba(0,0,0,0.04)]">
+          <ul className="mt-10 flex flex-col gap-3">
             {items.map((c) => (
-              <li key={c.name} className="px-5 py-5">
-                <div className="flex items-baseline justify-between gap-4">
-                  <span className="text-[15px] font-medium text-neutral-900">{c.name}</span>
-                  <span className={`flex shrink-0 items-center gap-1.5 text-[13px] ${text[c.state]}`}>
-                    <span className={`size-1.5 rounded-full ${bar[c.state]}`} aria-hidden="true" />
-                    {label[c.state]}
-                  </span>
+              <li key={c.name} className={`rounded-xl border border-l-[3px] px-4 py-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] ${card[c.state]}`}>
+                <div className="flex items-start justify-between gap-4">
+                  <div className="min-w-0">
+                    <div className="truncate text-[15px] font-semibold text-neutral-900">{c.name}</div>
+                    <div className="mt-0.5 text-[13px] tabular-nums text-neutral-500">
+                      {c.uptime_pct === null ? 'No uptime data yet' : `${c.uptime_pct.toFixed(2)}% uptime, last ${c.days.length} days`}
+                    </div>
+                  </div>
+                  <span className={`shrink-0 rounded-md px-2 py-1 text-[10px] font-semibold uppercase tracking-wider ${tag[c.state]}`}>{label[c.state]}</span>
                 </div>
-                <div className="mt-4 flex h-9 gap-[2px]" role="img" aria-label={`${c.name}: last ${c.days.length} days`}>
+                <div className="mt-4 flex h-8 gap-[2px]" role="img" aria-label={`${c.name}: last ${c.days.length} days`}>
                   {c.days.map((d) => (
                     <span
                       key={d.date}
@@ -80,9 +89,8 @@ export default function StatusPage() {
                     />
                   ))}
                 </div>
-                <div className="mt-2.5 flex justify-between text-xs text-neutral-400">
+                <div className="mt-2 flex justify-between text-xs text-neutral-400">
                   <span>{c.days.length} days ago</span>
-                  <span className="tabular-nums">{c.uptime_pct === null ? 'No uptime data' : `${c.uptime_pct.toFixed(2)}% uptime`}</span>
                   <span>Today</span>
                 </div>
               </li>
