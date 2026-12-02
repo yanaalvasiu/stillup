@@ -89,7 +89,7 @@ paths:
     post:
       tags: [Auth]
       summary: Sign in with email and password
-      description: Auth none. Rate limited to 5 per minute.
+      description: Auth none. Rate limited to 5 per minute per IP. Also, after 5 failed attempts for an email within 15 minutes, further attempts for it get 429 with `Retry-After` from any IP, even with the right password. This applies the same to emails without an account, so it reveals nothing. A success clears the count.
       security: []
       requestBody:
         required: true
