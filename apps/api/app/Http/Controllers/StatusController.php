@@ -11,7 +11,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Public, so it is a whitelist: a component is only name, current state, 90-day uptime and one status per UTC day;
+ * Public, so it is a whitelist: a component is only name, current state, 90-day uptime and, per UTC day, a status, uptime and downtime seconds;
  * an incident is only a title, a status and a start time. Nothing else (URL, method, ids, errors, latency, actors,
  * comments) leaves this class.
  */
@@ -56,7 +56,10 @@ class StatusController extends Controller
             [$k, $dt] = $d == $today ? [$t['known_seconds'], $t['downtime_seconds']] : [$r->known_seconds ?? 0, $r->downtime_seconds ?? 0];
             $known += $k;
             $down += $dt;
-            $days[] = ['date' => $d->toDateString(), 'status' => $k === 0 ? 'unknown' : ($dt > 0 ? 'down' : 'ok')];
+            $days[] = [
+                'date' => $d->toDateString(), 'status' => $k === 0 ? 'unknown' : ($dt > 0 ? 'down' : 'ok'),
+                'uptime_pct' => $k ? round(($k - $dt) / $k * 100, 3) : null, 'downtime_seconds' => $dt,
+            ];
         }
 
         return [

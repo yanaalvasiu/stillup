@@ -3,7 +3,8 @@ import { useParams } from 'react-router-dom'
 import { api } from './api'
 
 export type Day = 'ok' | 'degraded' | 'down' | 'unknown'
-export type Component = { name: string; state: Day; uptime_pct: number | null; days: { date: string; status: Day }[] }
+type DayRow = { date: string; status: Day; uptime_pct: number | null; downtime_seconds: number }
+export type Component = { name: string; state: Day; uptime_pct: number | null; days: DayRow[] }
 export type Incident = { title: string; status: 'investigating' | 'acknowledged'; started_at: string }
 
 const label: Record<Day, string> = { ok: 'Operational', degraded: 'Degraded', down: 'Outage', unknown: 'No data' }
@@ -27,6 +28,51 @@ function overall(list: Component[]): Overall {
 /** Dates are UTC days from the API; format them as UTC so a viewer's timezone cannot shift the label. */
 function dayLabel(date: string) {
   return new Date(`${date}T00:00:00Z`).toLocaleDateString('en', { month: 'short', day: 'numeric', timeZone: 'UTC' })
+}
+
+function duration(s: number) {
+  if (s < 60) return `${s}s`
+  const h = Math.floor(s / 3600)
+  const m = Math.floor((s % 3600) / 60)
+  return h ? `${h}h ${m}m` : `${m}m ${s % 60}s`
+}
+
+/** One strip of day bars. Hover (or touch) a bar for that day's uptime and downtime. */
+function Strip({ name, days }: { name: string; days: DayRow[] }) {
+  const [i, setI] = useState<number | null>(null)
+  const d = i === null ? null : days[i]
+  const edge = i === null ? 'center' : i < 8 ? 'left' : i > days.length - 9 ? 'right' : 'center'
+  return (
+    <div className="relative mt-3" onPointerLeave={() => setI(null)}>
+      <div className="flex h-[26px] gap-[2px]" role="img" aria-label={`${name}: last ${days.length} days`}>
+        {days.map((x, k) => (
+          <span
+            key={x.date}
+            onPointerEnter={() => setI(k)}
+            onPointerDown={() => setI(k)}
+            className={`flex-1 rounded-[2px] ${bar[x.status]} transition-opacity duration-150 ${i === k ? 'opacity-70' : ''}`}
+          />
+        ))}
+      </div>
+      {d && i !== null && (
+        <div
+          role="tooltip"
+          style={{ left: edge === 'center' ? `${((i + 0.5) / days.length) * 100}%` : edge === 'left' ? 0 : undefined, right: edge === 'right' ? 0 : undefined }}
+          className={`pointer-events-none absolute bottom-full z-10 mb-2 w-max max-w-[220px] rounded-lg border border-[#E5E7EB] bg-white px-3 py-2 text-xs ${edge === 'center' ? '-translate-x-1/2' : ''}`}
+        >
+          <div className="font-medium text-neutral-900">{dayLabel(d.date)}</div>
+          {d.uptime_pct === null ? (
+            <div className="text-neutral-500">No data</div>
+          ) : (
+            <>
+              <div className="text-neutral-500">{d.uptime_pct.toFixed(2)}% uptime</div>
+              <div className="text-neutral-500">{d.downtime_seconds ? `Down ${duration(d.downtime_seconds)}` : 'No downtime'}</div>
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  )
 }
 
 export default function StatusPage() {
@@ -62,7 +108,7 @@ export default function StatusPage() {
         <section aria-live="polite" className="pt-6">
           <div className="flex items-center gap-2.5">
             <span className={`size-2.5 shrink-0 rounded-full ${status.dot}`} aria-hidden="true" />
-            <h2 className="text-[24px] font-semibold leading-tight tracking-tight text-neutral-900">{status.headline}</h2>
+            <h2 className="text-[20px] font-semibold leading-tight tracking-tight text-neutral-900">{status.headline}</h2>
           </div>
           <p className="mt-1.5 text-sm text-neutral-500">{status.note}</p>
           {data && <p className="text-sm text-neutral-500">Last checked just now</p>}
@@ -81,15 +127,7 @@ export default function StatusPage() {
                     <span className="min-w-0 truncate text-sm font-medium text-neutral-900">{c.name}</span>
                     <span className={`shrink-0 text-xs font-normal ${text[c.state]}`}>{label[c.state]}</span>
                   </div>
-                  <div className="mt-3 flex h-[26px] gap-[2px]" role="img" aria-label={`${c.name}: last ${c.days.length} days`}>
-                    {c.days.map((d) => (
-                      <span
-                        key={d.date}
-                        title={`${dayLabel(d.date)}: ${label[d.status]}`}
-                        className={`flex-1 rounded-[2px] ${bar[d.status]} transition-opacity duration-150 [@media(hover:hover)]:hover:opacity-70`}
-                      />
-                    ))}
-                  </div>
+                  <Strip name={c.name} days={c.days} />
                   <div className="mt-2 flex justify-between text-xs text-neutral-500">
                     <span>{c.days.length} days ago</span>
                     <span className="tabular-nums">{c.uptime_pct === null ? 'No uptime data' : `${c.uptime_pct.toFixed(2)}% uptime`}</span>
