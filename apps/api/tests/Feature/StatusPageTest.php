@@ -53,7 +53,7 @@ class StatusPageTest extends TestCase
 
         $c = $res->json('data.components.0');
         $this->assertSame(['days', 'name', 'state', 'uptime_pct'], collect(array_keys($c))->sort()->values()->all());
-        $this->assertSame(['date', 'status'], array_keys($c['days'][0]));
+        $this->assertSame(['date', 'status', 'uptime_pct', 'downtime_seconds'], array_keys($c['days'][0]));
         $this->assertStringNotContainsString('secret.example.com', $res->getContent());
     }
 
@@ -102,6 +102,8 @@ class StatusPageTest extends TestCase
         $by = $days->pluck('status', 'date');
         $this->assertSame(['ok', 'down', 'unknown', 'unknown'], [$by['2026-03-09'], $by['2026-03-08'], $by['2026-03-07'], $by['2026-03-10']], 'today has no checks yet');
         $this->assertSame(88, $days->where('status', 'unknown')->count());
+        $this->assertSame([99.306, 600], [$days->firstWhere('date', '2026-03-08')['uptime_pct'], $days->firstWhere('date', '2026-03-08')['downtime_seconds']]);
+        $this->assertSame([null, 0], [$days->firstWhere('date', '2026-03-07')['uptime_pct'], $days->firstWhere('date', '2026-03-07')['downtime_seconds']], 'no data is not 0% and not downtime');
     }
 
     public function test_uptime_sums_seconds_and_is_null_without_known_time(): void
