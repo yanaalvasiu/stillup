@@ -68,19 +68,19 @@ export default function StatusPage() {
         </section>
 
         {items.length > 0 && (
-          <ul className="mt-10 flex flex-col gap-3">
+          <ul className="mt-8 flex flex-col gap-2">
             {items.map((c) => (
-              <li key={c.name} className={`rounded-xl border border-l-[3px] px-4 py-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] ${card[c.state]}`}>
+              <li key={c.name} className={`rounded-xl border border-l-[3px] px-3.5 py-3 shadow-[0_1px_2px_rgba(0,0,0,0.04)] ${card[c.state]}`}>
                 <div className="flex items-start justify-between gap-4">
                   <div className="min-w-0">
                     <div className="truncate text-[15px] font-semibold text-neutral-900">{c.name}</div>
-                    <div className="mt-0.5 text-[13px] tabular-nums text-neutral-500">
-                      {c.uptime_pct === null ? 'No uptime data yet' : `${c.uptime_pct.toFixed(2)}% uptime, last ${c.days.length} days`}
+                    <div className="text-xs tabular-nums text-neutral-500">
+                      {c.uptime_pct === null ? 'No uptime data yet' : `${c.uptime_pct.toFixed(2)}% uptime · ${c.days.length} days`}
                     </div>
                   </div>
-                  <span className={`shrink-0 rounded-md px-2 py-1 text-[10px] font-semibold uppercase tracking-wider ${tag[c.state]}`}>{label[c.state]}</span>
+                  <span className={`shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${tag[c.state]}`}>{label[c.state]}</span>
                 </div>
-                <div className="mt-4 flex h-8 gap-[2px]" role="img" aria-label={`${c.name}: last ${c.days.length} days`}>
+                <div className="mt-2.5 flex h-4 gap-[2px]" role="img" aria-label={`${c.name}: last ${c.days.length} days`}>
                   {c.days.map((d) => (
                     <span
                       key={d.date}
@@ -88,10 +88,6 @@ export default function StatusPage() {
                       className={`flex-1 rounded-[2px] ${bar[d.status]} transition-opacity duration-150 [@media(hover:hover)]:hover:opacity-70`}
                     />
                   ))}
-                </div>
-                <div className="mt-2 flex justify-between text-xs text-neutral-400">
-                  <span>{c.days.length} days ago</span>
-                  <span>Today</span>
                 </div>
               </li>
             ))}
