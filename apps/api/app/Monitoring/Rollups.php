@@ -22,7 +22,8 @@ class Rollups
 
     public const DAILY_DAYS = 730;
 
-    /** shortcut: one monitor at a time, a few queries per hour; batch it if a deployment has thousands of monitors. */
+    /** shortcut: one monitor at a time, a few queries per hour, and forMonitor loads all of a monitor's state events;
+     *  batch it if a deployment has thousands of monitors or years of history. */
     public function run(CarbonImmutable $now): void
     {
         $end = $now->utc()->startOfHour(); // complete hours only

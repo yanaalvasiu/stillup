@@ -14,8 +14,10 @@ Artisan::command('inspire', function () {
 // Run with `php artisan schedule:work`. The 1-minute overlap lock expiry bounds a crashed run.
 Schedule::call(fn () => app(Scheduler::class)->tick())->name('monitors.tick')->everySecond()->withoutOverlapping(1);
 
-Schedule::call(function () {
+// Also runnable by hand to backfill. A command, not a closure, so it can run in the background without stalling monitors.tick.
+Artisan::command('rollups:run', function () {
     $now = CarbonImmutable::now();
     app(Rollups::class)->run($now);
     app(Rollups::class)->prune($now);
-})->name('monitors.rollups')->everyFiveMinutes()->withoutOverlapping(10);
+})->purpose('Roll up checks into hourly and daily rows, then prune old data');
+Schedule::command('rollups:run')->name('monitors.rollups')->everyFiveMinutes()->withoutOverlapping(10)->runInBackground();

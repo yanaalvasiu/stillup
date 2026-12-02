@@ -54,7 +54,7 @@ Confirmation checks are `purpose = retry` runs. They count toward consecutive fa
 
 `monitor_rollups` holds one row per monitor and UTC hour or day: `window_seconds` (the bucket minus paused time), `known_seconds`, `downtime_seconds`, check counts by outcome, and latency sum and max over `up` checks. They are seconds, not percentages, so buckets add up. `GET /monitors/{monitor}/rollups?period=hour|day&from&to` reads them (range-bounded: 744 hours or 366 days).
 
-The scheduler runs `Rollups` every 5 minutes. Only complete hours and days are written. An hourly row is computed from the raw checks and state events; a daily row is the sum of its hourly rows, so it stays right after raw data is gone. Each run recomputes the last 3 hours, which is how late results (accepted for at most timeout + 15 seconds) and backdated state events (about 10 minutes with the default thresholds) are picked up. A bucket older than that is final; a monitor's interval change does not rewrite old rows.
+The scheduler runs `php artisan rollups:run` every 5 minutes in the background; run it by hand to backfill. Only complete hours and days are written. An hourly row is computed from the raw checks and state events; a daily row is the sum of its hourly rows, so it stays right after raw data is gone. Each run recomputes the last 3 hours, which is how late results (accepted for at most timeout + 15 seconds) and backdated state events (about 10 minutes with the default thresholds) are picked up. A bucket older than that is final; a monitor's interval change does not rewrite old rows.
 
 | Data | Kept |
 |---|---|
