@@ -7,3 +7,4 @@ vendor/
 dist/
 *.log
 .claude/
+plan.md
