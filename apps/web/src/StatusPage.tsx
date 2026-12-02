@@ -31,7 +31,10 @@ export default function StatusPage() {
   return (
     <div className="mx-auto flex min-h-screen max-w-[700px] flex-col px-4 pt-10">
       <header className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold tracking-tight">stillup</h1>
+        <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight">
+          <img src="/logo.png" alt="" className="size-8" />
+          stillup
+        </h1>
         <button className="rounded-lg bg-neutral-900 px-4 py-2 text-sm font-medium text-white hover:bg-neutral-700 focus-visible:outline-2 focus-visible:outline-offset-2">
           Subscribe to updates
         </button>
