@@ -62,6 +62,18 @@ docker compose run --rm api php artisan migrate --force
 
 Open <http://localhost>. Change the port with `HTTP_PORT` in `.env`.
 
+Checks run only once a probe is registered. Create one, put its token in `.env` as `PROBE_TOKEN`, then start the probe:
+
+```bash
+docker compose exec api php artisan probes:create local
+```
+
+```bash
+docker compose up -d probe
+```
+
+The `scheduler` service starts with the stack. The probe sits on its own network with only the proxy and the internet, so it cannot reach Postgres or Redis.
+
 > The Docker images have not been built and run end to end yet. Treat this path as untested until CI covers it.
 
 ## Development
@@ -118,7 +130,7 @@ apps/
 packages/contracts OpenAPI spec (checked against routes by a test)
 infra/            Dockerfiles and nginx config (one origin for SPA + API)
 .github/workflows CI: API tests on Postgres, web lint and build
-compose.yaml      postgres, redis, api (php-fpm), proxy (nginx)
+compose.yaml      postgres, redis, api (php-fpm), scheduler, proxy (nginx), probe
 ```
 
 ## Design notes

@@ -1,3 +1,33 @@
+x-api: &api
+  build: { context: ., dockerfile: infra/api.Dockerfile }
+  restart: unless-stopped
+  environment:
+    APP_NAME: stillup
+    APP_ENV: production
+    APP_DEBUG: "false"
+    APP_KEY: ${APP_KEY:?set APP_KEY in .env}
+    APP_URL: ${APP_URL:-http://localhost}
+    DB_CONNECTION: pgsql
+    DB_HOST: postgres
+    DB_DATABASE: stillup
+    DB_USERNAME: stillup
+    DB_PASSWORD: ${DB_PASSWORD}
+    REDIS_CLIENT: predis
+    REDIS_HOST: redis
+    CACHE_STORE: redis
+    SESSION_DRIVER: redis
+    QUEUE_CONNECTION: redis
+    MAIL_MAILER: ${MAIL_MAILER:-log}
+    MAIL_HOST: ${MAIL_HOST:-}
+    MAIL_PORT: ${MAIL_PORT:-587}
+    MAIL_USERNAME: ${MAIL_USERNAME:-}
+    MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+    MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-stillup@localhost}
+    SANCTUM_STATEFUL_DOMAINS: ${SANCTUM_STATEFUL_DOMAINS:-localhost}
+  depends_on:
+    postgres: { condition: service_healthy }
+    redis: { condition: service_healthy }
+
 services:
   postgres:
     image: postgres:17-alpine
@@ -22,40 +52,33 @@ services:
       retries: 10
 
   api:
-    build: { context: ., dockerfile: infra/api.Dockerfile }
-    restart: unless-stopped
-    environment:
-      APP_NAME: stillup
-      APP_ENV: production
-      APP_DEBUG: "false"
-      APP_KEY: ${APP_KEY:?set APP_KEY in .env}
-      APP_URL: ${APP_URL:-http://localhost}
-      DB_CONNECTION: pgsql
-      DB_HOST: postgres
-      DB_DATABASE: stillup
-      DB_USERNAME: stillup
-      DB_PASSWORD: ${DB_PASSWORD}
-      REDIS_CLIENT: predis
-      REDIS_HOST: redis
-      CACHE_STORE: redis
-      SESSION_DRIVER: redis
-      QUEUE_CONNECTION: redis
-      MAIL_MAILER: ${MAIL_MAILER:-log}
-      MAIL_HOST: ${MAIL_HOST:-}
-      MAIL_PORT: ${MAIL_PORT:-587}
-      MAIL_USERNAME: ${MAIL_USERNAME:-}
-      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
-      MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-stillup@localhost}
-      SANCTUM_STATEFUL_DOMAINS: ${SANCTUM_STATEFUL_DOMAINS:-localhost}
-    depends_on:
-      postgres: { condition: service_healthy }
-      redis: { condition: service_healthy }
+    <<: *api
+
+  scheduler:
+    <<: *api
+    command: [php, artisan, schedule:work]
 
   proxy:
     build: { context: ., dockerfile: infra/proxy.Dockerfile }
     restart: unless-stopped
     ports: ["${HTTP_PORT:-80}:80"]
     depends_on: [api]
+    networks: [default, edge]
+
+  # Start after putting PROBE_TOKEN in .env: `docker compose up -d probe`.
+  # Only on `edge` (proxy + internet), so it cannot reach postgres, redis or php-fpm directly.
+  probe:
+    profiles: [probe]
+    build: { context: apps/probe, dockerfile: ../../infra/probe.Dockerfile }
+    restart: unless-stopped
+    environment:
+      PROBE_API_URL: http://proxy/api/v1
+      PROBE_TOKEN: ${PROBE_TOKEN:?run probes:create and set PROBE_TOKEN in .env}
+    networks: [edge]
+    depends_on: [proxy]
+
+networks:
+  edge:
 
 volumes:
   pgdata:
