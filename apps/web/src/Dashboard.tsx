@@ -2,7 +2,7 @@ import { useAuth } from './auth'
 
 export default function Dashboard() {
   const auth = useAuth()
-  const name = !auth.loading && auth.user ? auth.user.name : ''
+  const name = !auth.loading && !auth.error && auth.user ? auth.user.name : ''
 
   return (
     <>

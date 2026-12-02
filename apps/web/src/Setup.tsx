@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { api, ApiError } from './api'
 import { useAuth } from './auth'
-import { AuthLayout, Field, buttonClass } from './ui'
+import { AuthLayout, Field, Splash, buttonClass } from './ui'
 
 const ACCOUNT_FIELDS = ['name', 'email', 'password']
 
@@ -14,7 +14,8 @@ export default function Setup() {
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState(false)
 
-  if (!auth.loading && auth.installed) return <Navigate to="/" replace />
+  if (auth.loading || auth.error) return <Splash />
+  if (auth.installed) return <Navigate to="/" replace />
 
   const bind = (k: keyof typeof values) => ({
     name: k,

@@ -1,4 +1,5 @@
 import type { InputHTMLAttributes, ReactNode } from 'react'
+import { useAuth } from './auth'
 
 export function AuthLayout({ title, subtitle, children }: { title: string; subtitle?: string; children: ReactNode }) {
   return (
@@ -27,3 +28,17 @@ export function Field({ label, error, ...props }: { label: string; error?: strin
 
 export const buttonClass =
   'w-full rounded-lg bg-neutral-900 px-4 py-2 text-sm font-medium text-white hover:bg-neutral-700 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2'
+
+/** Loading or error screen while the session state is unknown; null once it is known. */
+export function Splash() {
+  const auth = useAuth()
+  if (auth.loading) return <p className="p-8 text-center text-sm text-neutral-500" role="status">Loading…</p>
+  if (!auth.error) return null
+  return (
+    <div className="mx-auto max-w-sm p-8 text-center" role="alert">
+      <p className="font-medium">Can’t reach the server</p>
+      <p className="mt-1 text-sm text-neutral-500">Check that the API is running and its database is migrated.</p>
+      <button onClick={() => void auth.refresh()} className="mt-4 rounded-lg border border-neutral-300 px-4 py-2 text-sm font-medium hover:bg-neutral-50">Retry</button>
+    </div>
+  )
+}

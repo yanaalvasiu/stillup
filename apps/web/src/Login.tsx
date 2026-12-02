@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { api, ApiError } from './api'
 import { useAuth } from './auth'
-import { AuthLayout, Field, buttonClass } from './ui'
+import { AuthLayout, Field, Splash, buttonClass } from './ui'
 
 export default function Login() {
   const auth = useAuth()
@@ -10,7 +10,8 @@ export default function Login() {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
-  if (!auth.loading && auth.user) return <Navigate to="/" replace />
+  if (auth.loading || auth.error) return <Splash />
+  if (auth.user) return <Navigate to="/" replace />
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()

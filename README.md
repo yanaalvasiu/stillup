@@ -142,7 +142,7 @@ Only known, eligible time counts. Gaps in observation are shown as unknown, neve
 
 ## Roadmap
 
-Work is tracked in [GitHub issues](https://github.com/yanaalvasiu/stillup/issues). Next up: the setup wizard and login UI, then the monitoring engine.
+Work is tracked in [GitHub issues](https://github.com/yanaalvasiu/stillup/issues). Next up: the monitoring engine, then member invitations.
 
 ## License
 

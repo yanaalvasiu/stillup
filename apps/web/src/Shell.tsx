@@ -1,20 +1,25 @@
 import { Link, Navigate, Outlet, useNavigate } from 'react-router-dom'
 import { api } from './api'
 import { useAuth } from './auth'
+import { Splash } from './ui'
 
 export default function Shell() {
   const auth = useAuth()
   const navigate = useNavigate()
 
-  if (auth.loading) return <p className="p-8 text-sm text-neutral-500" role="status">Loading…</p>
+  if (auth.loading || auth.error) return <Splash />
   if (!auth.installed) return <Navigate to="/setup" replace />
   if (!auth.user) return <Navigate to="/login" replace />
   const { user } = auth
 
   async function signOut() {
-    await api('/auth/logout', 'POST')
-    await auth.refresh()
-    navigate('/login', { replace: true })
+    try {
+      await api('/auth/logout', 'POST')
+    } finally {
+      // Even if logout failed (expired session, bad CSRF), re-read state so the UI is not stuck.
+      await auth.refresh()
+      navigate('/login', { replace: true })
+    }
   }
 
   return (
