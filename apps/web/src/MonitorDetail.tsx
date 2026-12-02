@@ -1,0 +1,113 @@
+import { useCallback, useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { api, ApiError } from './api'
+import LatencyChart from './LatencyChart'
+import StateBadge from './StateBadge'
+import { ago, describe, usePoll, useWorkspace, type Availability, type Check, type Monitor } from './monitors'
+
+type Detail = Monitor & { availability_24h: Availability }
+
+const btn = 'rounded-lg border border-neutral-300 px-3 py-1.5 text-sm font-medium hover:bg-neutral-50 disabled:opacity-50'
+const pct = (v: number | null) => (v === null ? 'N/A' : `${v.toFixed(v === 100 ? 0 : 2)}%`)
+const hms = (s: number) => (s >= 3600 ? `${(s / 3600).toFixed(1)} h` : s >= 60 ? `${Math.round(s / 60)} min` : `${s} s`)
+
+export default function MonitorDetail() {
+  const { id } = useParams()
+  const { ws, canEdit } = useWorkspace()
+  const navigate = useNavigate()
+  const wsId = ws?.id
+  const [m, setM] = useState<Detail | null>(null)
+  const [checks, setChecks] = useState<Check[]>([])
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const base = `/workspaces/${wsId}/monitors/${id}`
+
+  const load = useCallback(async () => {
+    if (!wsId) return
+    try {
+      const [detail, page] = await Promise.all([api<Detail>(base), api<Check[]>(`${base}/checks?limit=100`)])
+      setM(detail)
+      setChecks(page ?? [])
+      setError('')
+    } catch (e) {
+      setError(e instanceof ApiError && e.status === 404 ? 'Monitor not found.' : 'Could not load this monitor.')
+    }
+  }, [wsId, base])
+  usePoll(load)
+
+  async function act(action: () => Promise<unknown>) {
+    setBusy(true)
+    setError('')
+    try {
+      await action()
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : 'Could not reach the server.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (!m) return error ? <p role="alert" className="text-sm text-red-700">{error}</p> : <p role="status" className="text-sm text-neutral-500">Loading…</p>
+  const a = m.availability_24h
+
+  return (
+    <>
+      <p className="text-sm"><Link to="/" className="text-neutral-500 hover:text-neutral-900">← Monitors</Link></p>
+      <div className="mt-2 flex flex-wrap items-center gap-3">
+        <h1 className="text-xl font-semibold tracking-tight">{m.name}</h1>
+        <StateBadge state={m.state} lastOutcome={m.last_check?.outcome} />
+        {canEdit && (
+          <div className="ml-auto flex gap-2">
+            <Link to={`/monitors/${m.id}/edit`} className={btn}>Edit</Link>
+            <button type="button" disabled={busy} className={btn} onClick={() => void act(async () => { await api(`${base}/${m.enabled ? 'pause' : 'resume'}`, 'POST'); await load() })}>
+              {m.enabled ? 'Pause' : 'Resume'}
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              className={`${btn} hover:text-red-700`}
+              onClick={() => confirm(`Delete ${m.name}? Its checks and incidents are removed permanently.`) && void act(async () => { await api(base, 'DELETE'); navigate('/') })}
+            >
+              Delete
+            </button>
+          </div>
+        )}
+      </div>
+      <p className="mt-1 break-all text-sm text-neutral-500">{m.method} {m.url} · every {m.interval_seconds}s · OK {m.status_min}–{m.status_max}</p>
+      {error && <p role="alert" className="mt-3 text-sm text-red-700">{error}</p>}
+
+      <dl className="mt-6 grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
+        <div><dt className="text-xs text-neutral-500">Uptime, last 24 hours</dt><dd className="text-2xl font-semibold tabular-nums">{pct(a.uptime_pct)}</dd></div>
+        <div><dt className="text-xs text-neutral-500">Coverage</dt><dd className="text-2xl font-semibold tabular-nums">{pct(a.coverage_pct)}</dd></div>
+        <div><dt className="text-xs text-neutral-500">Downtime</dt><dd className="text-2xl font-semibold tabular-nums">{hms(a.downtime_seconds)}</dd></div>
+        <div><dt className="text-xs text-neutral-500">Unknown time</dt><dd className="text-2xl font-semibold tabular-nums">{hms(a.unknown_seconds)}</dd></div>
+      </dl>
+      <p className="mt-1 text-xs text-neutral-500">Gaps in observation count as unknown, never as uptime.</p>
+
+      <h2 className="mt-8 text-sm font-medium text-neutral-500">Response time</h2>
+      <div className="mt-2"><LatencyChart checks={checks} intervalSeconds={m.interval_seconds} /></div>
+
+      <h2 className="mt-8 text-sm font-medium text-neutral-500">Recent checks</h2>
+      {checks.length === 0 ? (
+        <p className="mt-2 text-sm text-neutral-500">No checks yet.</p>
+      ) : (
+        <div className="mt-2 overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <caption className="sr-only">Most recent checks, newest first</caption>
+            <thead className="text-xs text-neutral-500"><tr><th className="py-1.5 font-normal">When</th><th className="font-normal">Result</th><th className="font-normal">Detail</th><th className="text-right font-normal">Time</th></tr></thead>
+            <tbody className="divide-y divide-neutral-100">
+              {checks.slice(0, 20).map((c) => (
+                <tr key={c.id}>
+                  <td className="py-1.5 text-neutral-500" title={new Date(c.observed_at).toLocaleString()}>{ago(c.observed_at)}</td>
+                  <td className={c.outcome === 'down' ? 'text-red-700' : ''}>{c.outcome === 'up' ? 'Up' : c.outcome === 'down' ? 'Down' : 'Could not run'}</td>
+                  <td className="text-neutral-500">{describe(c)}</td>
+                  <td className="text-right tabular-nums">{c.outcome === 'unknown' ? '–' : `${c.total_ms} ms`}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </>
+  )
+}

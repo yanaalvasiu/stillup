@@ -3,6 +3,8 @@ import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { AuthProvider } from './auth'
 import Dashboard from './Dashboard'
+import MonitorDetail from './MonitorDetail'
+import MonitorForm from './MonitorForm'
 import './index.css'
 import AcceptInvite from './AcceptInvite'
 import CreateAccount from './CreateAccount'
@@ -28,6 +30,9 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/reset-password" element={<ResetPassword />} />
           <Route element={<Shell />}>
             <Route index element={<Dashboard />} />
+            <Route path="monitors/new" element={<MonitorForm />} />
+            <Route path="monitors/:id" element={<MonitorDetail />} />
+            <Route path="monitors/:id/edit" element={<MonitorForm />} />
             <Route path="team" element={<Team />} />
           </Route>
         </Routes>
