@@ -57,6 +57,24 @@ class StatusPageTest extends TestCase
         $this->assertStringNotContainsString('secret.example.com', $res->getContent());
     }
 
+    public function test_active_incidents_are_a_whitelist_and_only_for_published_monitors(): void
+    {
+        $shown = $this->monitor(['name' => 'Homepage']);
+        $hidden = $this->monitor(['name' => 'Hidden', 'published' => false]);
+        $row = fn ($m, $o = []) => $o + ['workspace_id' => $m->workspace_id, 'monitor_id' => $m->id, 'started_at' => $this->now->subHour()];
+        $open = \App\Models\Incident::create($row($shown));
+        \App\Models\IncidentEvent::create(['incident_id' => $open->id, 'transition' => 'opened', 'comment' => 'secret note', 'occurred_at' => $this->now]);
+        \App\Models\Incident::create($row($hidden));
+        \App\Models\Incident::create($row($shown, ['status' => 'resolved', 'resolved_at' => $this->now]));
+
+        $res = $this->getJson($this->url())->assertOk();
+        $this->assertSame([['title' => 'Homepage outage', 'status' => 'investigating', 'started_at' => '2026-03-10T11:00:00Z']], $res->json('data.incidents'));
+        $this->assertStringNotContainsString('secret note', $res->getContent());
+
+        $open->update(['status' => 'acknowledged']);
+        $this->assertSame('acknowledged', $this->getJson($this->url())->json('data.incidents.0.status'));
+    }
+
     public function test_only_published_monitors_of_that_workspace_appear_and_empty_looks_like_missing(): void
     {
         $this->monitor(['name' => 'Shown']);

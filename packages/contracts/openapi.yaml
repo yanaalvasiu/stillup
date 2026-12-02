@@ -567,14 +567,14 @@ paths:
       tags: [Status]
       summary: Public status page data
       description: >-
-        Auth none (public), rate limited to 60 per minute. Only monitors with `published: true` appear, each as a component with its name, current state (`ok`, `degraded`, `down` or `unknown`), uptime over the last 90 UTC days and one status per day, oldest first, ending today. Days with no known time are `unknown`, never `ok`. Nothing else about a monitor is exposed. A workspace that does not exist and one with nothing published both give 404.
+        Auth none (public), rate limited to 60 per minute. Only monitors with `published: true` appear, each as a component with its name, current state (`ok`, `degraded`, `down` or `unknown`), uptime over the last 90 UTC days and one status per day, oldest first, ending today. Days with no known time are `unknown`, never `ok`. Unresolved down incidents of those monitors are listed as `incidents` (title, status `investigating` or `acknowledged`, start time). Nothing else about a monitor is exposed. A workspace that does not exist and one with nothing published both give 404.
       security: []
       responses:
         '200':
           description: The published components.
           content:
             application/json:
-              example: { data: { components: [{ name: Homepage, state: ok, uptime_pct: 99.95, days: [{ date: '2026-01-01', status: ok }] }] } }
+              example: { data: { components: [{ name: Homepage, state: ok, uptime_pct: 99.95, days: [{ date: '2026-01-01', status: ok }] }], incidents: [{ title: Homepage outage, status: investigating, started_at: '2026-01-01T00:00:00Z' }] } }
         '404': { $ref: '#/components/responses/NotFound' }
         '429': { $ref: '#/components/responses/TooMany' }
   /probes/jobs:
