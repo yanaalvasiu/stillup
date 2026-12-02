@@ -38,3 +38,13 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run build
+
+  probe:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: apps/probe } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: apps/probe/go.mod }
+      - run: go vet ./...
+      - run: go test -race ./...
