@@ -35,7 +35,7 @@ Add a URL, get alerted when it goes down, and publish a status page your users c
 | Setup wizard, minimal sign-in, password reset, app shell | Done |
 | Team page and invite-only account creation | Done |
 | Public status page UI at `/status` (empty state; real data needs monitors, see #12) | Done |
-| Docker Compose stack and CI | Done, images not yet build-tested |
+| Docker Compose stack and CI | Done, images built and smoke-tested in CI |
 | Auth, workspaces, roles, OpenAPI starter | Done (member invitations pending) |
 | HTTP checks, incidents and state machine | Planned |
 | Email, Telegram, Discord and webhook alerts | Planned |
