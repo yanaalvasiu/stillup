@@ -567,7 +567,7 @@ paths:
       tags: [Status]
       summary: Public status page data
       description: >-
-        Auth none (public), rate limited to 60 per minute. Only monitors with `published: true` appear, each as a component with its name, current state (`ok`, `degraded`, `down` or `unknown`), uptime over the range and, per bucket (`buckets`, oldest first, ending with the current hour or day), its `start` (ISO time for hourly buckets, UTC date for daily ones), a status, the bucket's uptime (null with no known time) and its downtime seconds. Buckets with no known time are `unknown`, never `ok`. Unresolved down incidents of those monitors are listed as `incidents` (title, status `investigating` or `acknowledged`, start time). Nothing else about a monitor is exposed. A workspace that does not exist and one with nothing published both give 404.
+        Auth none (public), rate limited to 60 per minute. Only monitors with `published: true` appear, each as a component with its name, current state (`ok`, `degraded`, `down` or `unknown`), uptime over the range and, per bucket (`buckets`, oldest first, ending with the current hour or day), its `start` (ISO time for hourly buckets, UTC date for daily ones), a status, the bucket's uptime (null with no known time) and its downtime seconds. Buckets with no known time are `unknown`, never `ok`. Unresolved down incidents of those monitors are listed as `incidents` (title, status `investigating` or `acknowledged`, start time). Outages resolved in the last 90 days are listed as `history`, newest first, at most 20 (title, start and end time). Nothing else about a monitor is exposed. A workspace that does not exist and one with nothing published both give 404.
       security: []
       parameters:
         - { name: range, in: query, required: false, schema: { type: string, enum: ['24h', '7d', '30d', '90d'], default: 90d }, description: 'Window ending now. 24h and 7d give hourly buckets (24 and 168), 30d and 90d give daily buckets (30 and 90). Anything else is 422.' }
@@ -576,7 +576,7 @@ paths:
           description: The published components.
           content:
             application/json:
-              example: { data: { range: 90d, components: [{ name: Homepage, state: ok, uptime_pct: 99.95, buckets: [{ start: '2026-01-01', status: ok, uptime_pct: 100.0, downtime_seconds: 0 }] }], incidents: [{ title: Homepage outage, status: investigating, started_at: '2026-01-01T00:00:00Z' }] } }
+              example: { data: { range: 90d, components: [{ name: Homepage, state: ok, uptime_pct: 99.95, buckets: [{ start: '2026-01-01', status: ok, uptime_pct: 100.0, downtime_seconds: 0 }] }], incidents: [{ title: Homepage outage, status: investigating, started_at: '2026-01-01T00:00:00Z' }], history: [{ title: Homepage outage, started_at: '2025-12-20T10:00:00Z', resolved_at: '2025-12-20T10:30:00Z' }] } }
         '404': { $ref: '#/components/responses/NotFound' }
         '429': { $ref: '#/components/responses/TooMany' }
   /probes/jobs:

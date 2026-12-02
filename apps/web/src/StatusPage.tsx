@@ -5,6 +5,7 @@ import { api } from './api'
 export type Day = 'ok' | 'degraded' | 'down' | 'unknown'
 type DayRow = { start: string; status: Day; uptime_pct: number | null; downtime_seconds: number }
 export type Component = { name: string; state: Day; uptime_pct: number | null; buckets: DayRow[] }
+export type Past = { title: string; started_at: string; resolved_at: string }
 export type Range = '24h' | '7d' | '30d' | '90d'
 const ranges: { id: Range; text: string; long: string }[] = [
   { id: '24h', text: '24 hours', long: 'Last 24 hours' },
@@ -36,6 +37,10 @@ function overall(list: Component[]): Overall {
 function dayLabel(start: string) {
   const hourly = start.includes('T')
   return new Date(hourly ? start : `${start}T00:00:00Z`).toLocaleString('en', { month: 'short', day: 'numeric', ...(hourly && { hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }), timeZone: 'UTC' })
+}
+
+function when(iso: string) {
+  return new Date(iso).toLocaleString('en', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'UTC', timeZoneName: 'short' })
 }
 
 function duration(s: number) {
@@ -86,14 +91,14 @@ function Strip({ name, days, range }: { name: string; days: DayRow[]; range: Ran
 export default function StatusPage() {
   const { workspace } = useParams()
   const [range, setRange] = useState<Range>('90d')
-  const [data, setData] = useState<{ components: Component[]; incidents: Incident[] } | null>(null)
+  const [data, setData] = useState<{ components: Component[]; incidents: Incident[]; history: Past[] } | null>(null)
   const [error, setError] = useState(false)
 
   useEffect(() => {
     const load = () =>
-      api<{ components: Component[]; incidents: Incident[] }>(`/status/${workspace}?range=${range}`)
+      api<{ components: Component[]; incidents: Incident[]; history: Past[] }>(`/status/${workspace}?range=${range}`)
         .then((d) => { setData(d!); setError(false) })
-        .catch((e) => { if (e?.status === 404) { setData({ components: [], incidents: [] }); setError(false) } else setError(true) })
+        .catch((e) => { if (e?.status === 404) { setData({ components: [], incidents: [], history: [] }); setError(false) } else setError(true) })
     void load()
     const id = setInterval(() => { if (document.visibilityState === 'visible') void load() }, 60000)
     return () => clearInterval(id)
@@ -102,6 +107,7 @@ export default function StatusPage() {
   if (data === null && !error) return <p role="status" className="p-12 text-center text-sm text-neutral-500">Loading…</p>
   const items = data?.components ?? []
   const incidents = data?.incidents ?? []
+  const history = data?.history ?? []
   const status = data === null ? { dot: 'bg-neutral-300', headline: 'Status unavailable', note: 'Could not load the status. Try again shortly.' } : overall(items)
 
   return (
@@ -177,7 +183,23 @@ export default function StatusPage() {
                   <div className="text-xs font-medium text-red-500">{i.status === 'investigating' ? 'Investigating' : 'Acknowledged'}</div>
                   <div className="mt-1 text-[15px] font-semibold text-neutral-900">{i.title}</div>
                   <div className="mt-0.5 text-sm text-neutral-500">
-                    Started {new Date(i.started_at).toLocaleString('en', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'UTC', timeZoneName: 'short' })}
+                    Started {when(i.started_at)}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {history.length > 0 && (
+          <section className="mt-8">
+            <h2 className="text-[15px] font-semibold text-neutral-900">Past incidents</h2>
+            <ul className="mt-3 divide-y divide-[#E5E7EB] rounded-[10px] border border-[#E5E7EB] px-5">
+              {history.map((i) => (
+                <li key={`${i.title}${i.started_at}`} className="py-4">
+                  <div className="text-sm font-medium text-neutral-900">{i.title}</div>
+                  <div className="mt-0.5 text-xs text-neutral-500">
+                    {when(i.started_at)} · resolved after {duration(Math.round((Date.parse(i.resolved_at) - Date.parse(i.started_at)) / 1000))}
                   </div>
                 </li>
               ))}

@@ -170,4 +170,19 @@ class StatusPageTest extends TestCase
         $this->monitor();
         $this->getJson($this->url().'?range=1y')->assertStatus(422);
     }
+
+    public function test_history_lists_recent_resolved_outages_only_for_published_monitors(): void
+    {
+        $shown = $this->monitor(['name' => 'Homepage']);
+        $hidden = $this->monitor(['name' => 'Hidden', 'published' => false]);
+        $row = fn ($m, $o = []) => $o + ['workspace_id' => $m->workspace_id, 'monitor_id' => $m->id, 'status' => 'resolved'];
+        \App\Models\Incident::create($row($shown, ['started_at' => $this->now->subDays(2), 'resolved_at' => $this->now->subDays(2)->addMinutes(30)]));
+        \App\Models\Incident::create($row($shown, ['started_at' => $this->now->subDays(100), 'resolved_at' => $this->now->subDays(100)->addHour()]));
+        \App\Models\Incident::create($row($hidden, ['started_at' => $this->now->subDay(), 'resolved_at' => $this->now]));
+        \App\Models\Incident::create($row($shown, ['status' => 'open', 'started_at' => $this->now->subHour()]));
+
+        $res = $this->getJson($this->url())->assertOk();
+        $this->assertSame([['title' => 'Homepage outage', 'started_at' => '2026-03-08T12:00:00Z', 'resolved_at' => '2026-03-08T12:30:00Z']], $res->json('data.history'));
+        $this->assertCount(1, $res->json('data.incidents'));
+    }
 }

@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Public, so it is a whitelist: a component is only name, current state, uptime over the range and, per UTC hour or day, a status, uptime and downtime seconds;
- * an incident is only a title, a status and a start time. Nothing else (URL, method, ids, errors, latency, actors,
+ * an incident is only a title, a status and a start time; a past one a title and its start and end. Nothing else (URL, method, ids, errors, latency, actors,
  * comments) leaves this class.
  */
 class StatusController extends Controller
@@ -33,6 +33,10 @@ class StatusController extends Controller
         $incidents = Incident::whereIn('monitor_id', $monitors->pluck('id'))->where('condition', 'down')->where('status', '<>', 'resolved')
             ->orderBy('started_at')->orderBy('id')->get();
 
+        // Resolved outages of the last 90 days, newest first. Only a title and two times, like active ones.
+        $past = Incident::whereIn('monitor_id', $monitors->pluck('id'))->where('condition', 'down')->where('status', 'resolved')
+            ->where('resolved_at', '>=', $now->subDays(90))->orderByDesc('resolved_at')->orderByDesc('id')->limit(20)->get();
+
         return response()->json(['data' => [
             'range' => $range,
             'components' => $monitors->map(fn (Monitor $m) => $this->component($m, $now, ...self::RANGES[$range]))->all(),
@@ -40,6 +44,11 @@ class StatusController extends Controller
                 'title' => $monitors->firstWhere('id', $i->monitor_id)->name.' outage',
                 'status' => $i->status === 'open' ? 'investigating' : 'acknowledged',
                 'started_at' => $i->started_at->utc()->toIso8601ZuluString(),
+            ])->all(),
+            'history' => $past->map(fn (Incident $i) => [
+                'title' => $monitors->firstWhere('id', $i->monitor_id)->name.' outage',
+                'started_at' => $i->started_at->utc()->toIso8601ZuluString(),
+                'resolved_at' => $i->resolved_at->utc()->toIso8601ZuluString(),
             ])->all(),
         ]]);
     }
