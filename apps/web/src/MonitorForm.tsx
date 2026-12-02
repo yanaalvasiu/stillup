@@ -1,0 +1,124 @@
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
+import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
+import { api, ApiError } from './api'
+import { useWorkspace, type Monitor } from './monitors'
+
+const input = 'block w-full border-0 border-b border-neutral-500 bg-transparent px-0 py-2 text-base focus:border-neutral-900 focus:outline-none aria-invalid:border-bad'
+
+function Row({ name, label, hint, error, children }: { name: string; label: string; hint?: string; error?: string; children: (p: object) => React.ReactNode }) {
+  const id = useId()
+  const describedBy = [hint && `${id}-hint`, error && `${id}-err`].filter(Boolean).join(' ') || undefined
+  return (
+    <div>
+      <label htmlFor={id} className="block text-sm font-medium">{label}</label>
+      {hint && <p id={`${id}-hint`} className="text-xs text-neutral-500">{hint}</p>}
+      {children({ id, name, 'aria-invalid': !!error, 'aria-describedby': describedBy })}
+      {error && <span id={`${id}-err`} role="alert" className="mt-1 block text-xs text-red-700">{error}</span>}
+    </div>
+  )
+}
+
+export default function MonitorForm() {
+  const { id } = useParams()
+  const { ws, canEdit } = useWorkspace()
+  const navigate = useNavigate()
+  const form = useRef<HTMLFormElement>(null)
+  const [m, setM] = useState<Monitor | null>(null)
+  const [errors, setErrors] = useState<Record<string, string[]>>({})
+  const [message, setMessage] = useState('')
+  const [busy, setBusy] = useState(false)
+  const editing = !!id
+
+  useEffect(() => {
+    if (!ws || !id) return
+    api<Monitor>(`/workspaces/${ws.id}/monitors/${id}`).then(setM).catch(() => setMessage('Could not load the monitor.'))
+  }, [ws, id])
+
+  // Move focus to the first field the server rejected.
+  useEffect(() => {
+    form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
+  }, [errors])
+
+  if (!ws) return null
+  if (!canEdit) return <Navigate to="/" replace />
+
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    const f = new FormData(e.currentTarget)
+    const body = {
+      name: f.get('name'),
+      url: f.get('url'),
+      method: f.get('method'),
+      interval_seconds: Number(f.get('interval_seconds')),
+      timeout_ms: Math.round(Number(f.get('timeout_s')) * 1000),
+      status_min: Number(f.get('status_min')),
+      status_max: Number(f.get('status_max')),
+    }
+    setBusy(true)
+    setErrors({})
+    setMessage('')
+    try {
+      const saved = await api<Monitor>(`/workspaces/${ws!.id}/monitors${editing ? `/${id}` : ''}`, editing ? 'PATCH' : 'POST', body)
+      navigate(`/monitors/${saved!.id}`)
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 422) {
+        // The form shows seconds; map the API's ms field back onto it.
+        setErrors({ ...err.errors, timeout_s: err.errors.timeout_ms ?? [] })
+      } else {
+        setMessage(err instanceof ApiError ? err.message : 'Could not reach the server.')
+      }
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (editing && !m) return message ? <p role="alert" className="text-sm text-red-700">{message}</p> : <p role="status" className="text-sm text-neutral-500">Loading…</p>
+  const e = (k: string) => errors[k]?.[0]
+
+  return (
+    <>
+      <h1 className="text-xl font-semibold tracking-tight">{editing ? 'Edit monitor' : 'Add monitor'}</h1>
+      <form ref={form} onSubmit={submit} noValidate className="mt-6 grid max-w-xl gap-5" key={m?.id ?? 'new'}>
+        <Row name="name" label="Name" error={e('name')}>
+          {(p) => <input {...p} required maxLength={120} defaultValue={m?.name} className={input} />}
+        </Row>
+        <Row name="url" label="URL" hint="Private and internal addresses are blocked and reported as “blocked”, not as downtime." error={e('url')}>
+          {(p) => <input {...p} type="url" required inputMode="url" autoCapitalize="none" spellCheck={false} placeholder="https://example.com/health" defaultValue={m?.url} className={input} />}
+        </Row>
+        <div className="grid grid-cols-2 gap-5">
+          <Row name="method" label="Method" error={e('method')}>
+            {(p) => <select {...p} defaultValue={m?.method ?? 'GET'} className={input}><option>GET</option><option>HEAD</option></select>}
+          </Row>
+          <Row name="interval_seconds" label="Check every" error={e('interval_seconds')}>
+            {(p) => (
+              <select {...p} defaultValue={m?.interval_seconds ?? 60} className={input}>
+                <option value={30}>30 seconds</option>
+                <option value={60}>1 minute</option>
+                <option value={300}>5 minutes</option>
+              </select>
+            )}
+          </Row>
+        </div>
+        <div className="grid grid-cols-3 gap-5">
+          <Row name="timeout_s" label="Timeout (s)" hint="1 to 30, under the interval" error={e('timeout_s')}>
+            {(p) => <input {...p} type="number" inputMode="numeric" min={1} max={30} step={1} required defaultValue={(m?.timeout_ms ?? 10000) / 1000} className={input} />}
+          </Row>
+          <Row name="status_min" label="OK status from" error={e('status_min')}>
+            {(p) => <input {...p} type="number" inputMode="numeric" min={100} max={599} required defaultValue={m?.status_min ?? 200} className={input} />}
+          </Row>
+          <Row name="status_max" label="OK status to" error={e('status_max')}>
+            {(p) => <input {...p} type="number" inputMode="numeric" min={100} max={599} required defaultValue={m?.status_max ?? 299} className={input} />}
+          </Row>
+        </div>
+        {editing && <p className="text-xs text-neutral-500">Changing the URL, method, timeout or status range starts fresh: earlier failures no longer count.</p>}
+        {message && <p role="alert" className="text-sm text-red-700">{message}</p>}
+        <div className="flex gap-3">
+          <button type="submit" disabled={busy} className="rounded-lg bg-neutral-900 px-4 py-2 text-sm font-medium text-white hover:bg-neutral-700 disabled:opacity-50">
+            {editing ? 'Save changes' : 'Add monitor'}
+          </button>
+          <Link to={editing ? `/monitors/${id}` : '/'} className="rounded-lg border border-neutral-300 px-4 py-2 text-sm font-medium hover:bg-neutral-50">Cancel</Link>
+        </div>
+      </form>
+    </>
+  )
+}
