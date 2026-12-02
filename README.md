@@ -33,6 +33,7 @@ Add a URL, get alerted when it goes down, and publish a status page your users c
 | Laravel API with Sanctum, PostgreSQL and Redis | Done |
 | Health endpoints (`/api/v1/health/live`, `/api/v1/health/ready`) | Done |
 | Setup wizard, minimal sign-in, password reset, app shell | Done |
+| Team page and invite-only account creation | Done |
 | Public status page UI at `/status` (sample data) | Done |
 | Docker Compose stack and CI | Done, images not yet build-tested |
 | Auth, workspaces, roles, OpenAPI starter | Done (member invitations pending) |
@@ -142,7 +143,7 @@ Only known, eligible time counts. Gaps in observation are shown as unknown, neve
 
 ## Roadmap
 
-Work is tracked in [GitHub issues](https://github.com/yanaalvasiu/stillup/issues). Next up: the monitoring engine, then member invitations.
+Work is tracked in [GitHub issues](https://github.com/yanaalvasiu/stillup/issues). Next up: the monitoring engine and the public status page on real data.
 
 ## License
 
