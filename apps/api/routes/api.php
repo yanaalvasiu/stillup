@@ -4,6 +4,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\HealthController;
 use App\Http\Controllers\IncidentController;
 use App\Http\Controllers\InvitationController;
+use App\Http\Controllers\MaintenanceWindowController;
 use App\Http\Controllers\MonitorController;
 use App\Http\Controllers\ProbeController;
 use App\Http\Controllers\StatusController;
@@ -49,6 +50,10 @@ Route::prefix('v1')->group(function () {
             Route::post('{monitor}/resume', [MonitorController::class, 'resume']);
             Route::get('{monitor}/checks', [MonitorController::class, 'checks']);
             Route::get('{monitor}/rollups', [MonitorController::class, 'rollups']);
+            Route::get('{monitor}/maintenance-windows', [MaintenanceWindowController::class, 'index']);
+            Route::post('{monitor}/maintenance-windows', [MaintenanceWindowController::class, 'store']);
+            Route::post('{monitor}/maintenance-windows/{maintenanceWindow}/end', [MaintenanceWindowController::class, 'end']);
+            Route::delete('{monitor}/maintenance-windows/{maintenanceWindow}', [MaintenanceWindowController::class, 'destroy']);
         });
 
         Route::scopeBindings()->prefix('workspaces/{workspace}/incidents')->group(function () {

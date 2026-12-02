@@ -6,6 +6,7 @@ import StateBadge from './StateBadge'
 import { ago, describe, usePoll, useWorkspace, type Availability, type Check, type Monitor } from './monitors'
 
 type Detail = Monitor & { availability_24h: Availability }
+type Window = { id: string; starts_at: string; ends_at: string; note: string | null }
 
 const btn = 'rounded-lg border border-neutral-300 px-3 py-1.5 text-sm font-medium hover:bg-neutral-50 disabled:opacity-50'
 const pct = (v: number | null) => (v === null ? 'N/A' : `${v.toFixed(v === 100 ? 0 : 2)}%`)
@@ -18,6 +19,8 @@ export default function MonitorDetail() {
   const wsId = ws?.id
   const [m, setM] = useState<Detail | null>(null)
   const [checks, setChecks] = useState<Check[]>([])
+  const [windows, setWindows] = useState<Window[]>([])
+  const [form, setForm] = useState({ from: '', to: '', note: '' })
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const base = `/workspaces/${wsId}/monitors/${id}`
@@ -25,9 +28,10 @@ export default function MonitorDetail() {
   const load = useCallback(async () => {
     if (!wsId) return
     try {
-      const [detail, page] = await Promise.all([api<Detail>(base), api<Check[]>(`${base}/checks?limit=100`)])
+      const [detail, page, wins] = await Promise.all([api<Detail>(base), api<Check[]>(`${base}/checks?limit=100`), api<Window[]>(`${base}/maintenance-windows`)])
       setM(detail)
       setChecks(page ?? [])
+      setWindows(wins ?? [])
       setError('')
     } catch (e) {
       setError(e instanceof ApiError && e.status === 404 ? 'Monitor not found.' : 'Could not load this monitor.')
@@ -83,6 +87,51 @@ export default function MonitorDetail() {
         <div><dt className="text-xs text-neutral-500">Unknown time</dt><dd className="text-2xl font-semibold tabular-nums">{hms(a.unknown_seconds)}</dd></div>
       </dl>
       <p className="mt-1 text-xs text-neutral-500">Gaps in observation count as unknown, never as uptime.</p>
+
+      <h2 className="mt-8 text-sm font-medium text-neutral-500">Maintenance</h2>
+      <p className="mt-1 text-xs text-neutral-500">Time in a window is left out of uptime and downtime. It must start now or later and last at most 7 days.</p>
+      {windows.length === 0 ? (
+        <p className="mt-2 text-sm text-neutral-500">No upcoming maintenance.</p>
+      ) : (
+        <ul className="mt-2 divide-y divide-neutral-100 text-sm">
+          {windows.map((w) => (
+            <li key={w.id} className="flex items-center justify-between gap-3 py-1.5">
+              <span>
+                {new Date(w.starts_at).toLocaleString()} – {new Date(w.ends_at).toLocaleString()}
+                {w.note && <span className="text-neutral-500"> · {w.note}</span>}
+              </span>
+              {canEdit && new Date(w.starts_at) <= new Date() && (
+                <button type="button" disabled={busy} className="text-neutral-500 hover:text-red-700" onClick={() => void act(async () => { await api(`${base}/maintenance-windows/${w.id}/end`, 'POST'); await load() })}>
+                  End now
+                </button>
+              )}
+              {canEdit && new Date(w.starts_at) > new Date() && (
+                <button type="button" disabled={busy} className="text-neutral-500 hover:text-red-700" onClick={() => void act(async () => { await api(`${base}/maintenance-windows/${w.id}`, 'DELETE'); await load() })}>
+                  Cancel
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {canEdit && (
+        <form
+          className="mt-3 flex flex-wrap items-end gap-2"
+          onSubmit={(e) => {
+            e.preventDefault()
+            void act(async () => {
+              await api(`${base}/maintenance-windows`, 'POST', { starts_at: new Date(form.from).toISOString(), ends_at: new Date(form.to).toISOString(), note: form.note || null })
+              setForm({ from: '', to: '', note: '' })
+              await load()
+            })
+          }}
+        >
+          <label className="text-xs text-neutral-500">Start<input required type="datetime-local" value={form.from} onChange={(e) => setForm({ ...form, from: e.target.value })} className="mt-0.5 block rounded-lg border border-neutral-300 px-2 py-1.5 text-sm text-neutral-900" /></label>
+          <label className="text-xs text-neutral-500">End<input required type="datetime-local" value={form.to} onChange={(e) => setForm({ ...form, to: e.target.value })} className="mt-0.5 block rounded-lg border border-neutral-300 px-2 py-1.5 text-sm text-neutral-900" /></label>
+          <label className="text-xs text-neutral-500">Note (private)<input maxLength={255} value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} className="mt-0.5 block rounded-lg border border-neutral-300 px-2 py-1.5 text-sm text-neutral-900" /></label>
+          <button type="submit" disabled={busy} className={btn}>Schedule</button>
+        </form>
+      )}
 
       <h2 className="mt-8 text-sm font-medium text-neutral-500">Response time</h2>
       <div className="mt-2"><LatencyChart checks={checks} intervalSeconds={m.interval_seconds} /></div>

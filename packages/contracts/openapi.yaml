@@ -560,6 +560,79 @@ paths:
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/Validation' }
+  /workspaces/{workspace}/monitors/{monitor}/maintenance-windows:
+    parameters:
+      - { name: workspace, in: path, required: true, schema: { type: string } }
+      - { name: monitor, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [Monitors]
+      summary: Upcoming and running maintenance windows
+      description: Auth required. Any member role. Soonest first.
+      security: [{ session: [] }, { bearer: [] }]
+      responses:
+        '200':
+          description: The windows that have not ended yet.
+          content:
+            application/json:
+              example: { data: [{ id: 01JWIN, starts_at: '2026-01-02T02:00:00Z', ends_at: '2026-01-02T03:00:00Z', note: Database upgrade }] }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Monitors]
+      summary: Schedule a maintenance window
+      description: Auth required. Owner, admin or editor. Time inside the window is excluded from availability and rollups, like paused time, and a monitor that is down in it accrues no downtime. `starts_at` cannot be in the past (one minute of grace, stored as now) and a window lasts at most 7 days. `note` is private. Incidents and the public status page are not changed.
+      security: [{ session: [] }, { bearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example: { starts_at: '2026-01-02T02:00:00Z', ends_at: '2026-01-02T03:00:00Z', note: Database upgrade }
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              example: { data: { id: 01JWIN, starts_at: '2026-01-02T02:00:00Z', ends_at: '2026-01-02T03:00:00Z', note: Database upgrade } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Validation' }
+  /workspaces/{workspace}/monitors/{monitor}/maintenance-windows/{maintenanceWindow}:
+    parameters:
+      - { name: workspace, in: path, required: true, schema: { type: string } }
+      - { name: monitor, in: path, required: true, schema: { type: string } }
+      - { name: maintenanceWindow, in: path, required: true, schema: { type: string } }
+    delete:
+      tags: [Monitors]
+      summary: Cancel a maintenance window
+      description: Auth required. Owner, admin or editor. Only before the window starts; later it is part of the recorded availability, so 409.
+      security: [{ session: [] }, { bearer: [] }]
+      responses:
+        '204': { description: Deleted. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: The window has started. }
+  /workspaces/{workspace}/monitors/{monitor}/maintenance-windows/{maintenanceWindow}/end:
+    parameters:
+      - { name: workspace, in: path, required: true, schema: { type: string } }
+      - { name: monitor, in: path, required: true, schema: { type: string } }
+      - { name: maintenanceWindow, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [Monitors]
+      summary: End a running maintenance window now
+      description: Auth required. Owner, admin or editor. Sets the end to now; time already past stays excluded. 409 unless the window is running.
+      security: [{ session: [] }, { bearer: [] }]
+      responses:
+        '200':
+          description: The shortened window.
+          content:
+            application/json:
+              example: { data: { id: 01JWIN, starts_at: '2026-01-02T02:00:00Z', ends_at: '2026-01-02T02:20:00Z', note: Database upgrade } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: The window is not running. }
   /status/{workspace}:
     parameters:
       - { name: workspace, in: path, required: true, schema: { type: string } }

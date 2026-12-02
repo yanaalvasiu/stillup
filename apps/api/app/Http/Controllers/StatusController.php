@@ -10,6 +10,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Public, so it is a whitelist: a component is only name, current state, uptime over the range and, per UTC hour or day, a status, uptime and downtime seconds;
@@ -25,7 +26,9 @@ class StatusController extends Controller
     public function show(Request $request, Workspace $workspace): JsonResponse
     {
         $range = $request->query('range', '90d');
-        abort_unless(is_string($range) && isset(self::RANGES[$range]), 422, 'range must be 24h, 7d, 30d or 90d.');
+        if (! is_string($range) || ! isset(self::RANGES[$range])) {
+            throw ValidationException::withMessages(['range' => ['range must be 24h, 7d, 30d or 90d.']]);
+        }
         $monitors = $workspace->monitors()->where('published', true)->orderBy('name')->orderBy('id')->get();
         abort_if($monitors->isEmpty(), 404);
         $now = CarbonImmutable::now()->utc();
