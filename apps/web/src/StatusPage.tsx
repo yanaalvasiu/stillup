@@ -48,7 +48,7 @@ export default function StatusPage() {
       <section className="mt-6 rounded-xl border border-neutral-200 shadow-sm">
         <div className="flex items-center gap-3 px-4 py-4">
           <h2 className="font-medium">System status</h2>
-          <span className="text-sm text-neutral-400">Last 90 days</span>
+          <span className="text-sm text-neutral-500">Last 90 days</span>
         </div>
         <ul>
           {groups.map((g) => (
@@ -56,7 +56,7 @@ export default function StatusPage() {
               <div className="flex items-center gap-2 text-sm">
                 <Check className={g.uptime === null ? 'text-neutral-300' : 'text-ok'} />
                 <span className="font-medium">{g.name}</span>
-                <span className="text-neutral-400">
+                <span className="text-neutral-500">
                   {g.components} component{g.components === 1 ? '' : 's'}
                 </span>
                 <span className="ml-auto text-neutral-500">{g.uptime === null ? 'N/A' : `${g.uptime}% uptime`}</span>
@@ -81,7 +81,7 @@ export default function StatusPage() {
         </button>
       </div>
 
-      <footer className="mt-auto pb-8 pt-20 text-center text-xs text-neutral-400">
+      <footer className="mt-auto pb-8 pt-20 text-center text-xs text-neutral-500">
         <p className="text-sm">Powered by stillup</p>
         <p className="mx-auto mt-3 max-w-md leading-relaxed">
           Availability is calculated from known monitoring time only. Periods with no data are shown as unknown and
