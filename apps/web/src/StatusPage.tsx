@@ -3,8 +3,15 @@ import { useParams } from 'react-router-dom'
 import { api } from './api'
 
 export type Day = 'ok' | 'degraded' | 'down' | 'unknown'
-type DayRow = { date: string; status: Day; uptime_pct: number | null; downtime_seconds: number }
-export type Component = { name: string; state: Day; uptime_pct: number | null; days: DayRow[] }
+type DayRow = { start: string; status: Day; uptime_pct: number | null; downtime_seconds: number }
+export type Component = { name: string; state: Day; uptime_pct: number | null; buckets: DayRow[] }
+export type Range = '24h' | '7d' | '30d' | '90d'
+const ranges: { id: Range; text: string; long: string }[] = [
+  { id: '24h', text: '24 hours', long: 'Last 24 hours' },
+  { id: '7d', text: '7 days', long: 'Last 7 days' },
+  { id: '30d', text: '30 days', long: 'Last 30 days' },
+  { id: '90d', text: '90 days', long: 'Last 90 days' },
+]
 export type Incident = { title: string; status: 'investigating' | 'acknowledged'; started_at: string }
 
 const label: Record<Day, string> = { ok: 'Operational', degraded: 'Degraded', down: 'Outage', unknown: 'No data' }
@@ -26,8 +33,9 @@ function overall(list: Component[]): Overall {
 }
 
 /** Dates are UTC days from the API; format them as UTC so a viewer's timezone cannot shift the label. */
-function dayLabel(date: string) {
-  return new Date(`${date}T00:00:00Z`).toLocaleDateString('en', { month: 'short', day: 'numeric', timeZone: 'UTC' })
+function dayLabel(start: string) {
+  const hourly = start.includes('T')
+  return new Date(hourly ? start : `${start}T00:00:00Z`).toLocaleString('en', { month: 'short', day: 'numeric', ...(hourly && { hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }), timeZone: 'UTC' })
 }
 
 function duration(s: number) {
@@ -38,16 +46,16 @@ function duration(s: number) {
 }
 
 /** One strip of day bars. Hover (or touch) a bar for that day's uptime and downtime. */
-function Strip({ name, days }: { name: string; days: DayRow[] }) {
+function Strip({ name, days, range }: { name: string; days: DayRow[]; range: Range }) {
   const [i, setI] = useState<number | null>(null)
   const d = i === null ? null : days[i]
   const edge = i === null ? 'center' : i < 8 ? 'left' : i > days.length - 9 ? 'right' : 'center'
   return (
     <div className="relative mt-3" onPointerLeave={() => setI(null)}>
-      <div className="flex h-[26px] gap-[2px]" role="img" aria-label={`${name}: last ${days.length} days`}>
+      <div className="flex h-[26px] gap-[2px]" role="img" aria-label={`${name}: ${ranges.find((r) => r.id === range)!.long.toLowerCase()}`}>
         {days.map((x, k) => (
           <span
-            key={x.date}
+            key={x.start}
             onPointerEnter={() => setI(k)}
             onPointerDown={() => setI(k)}
             className={`flex-1 rounded-[2px] ${bar[x.status]} transition-opacity duration-150 ${i === k ? 'opacity-70' : ''}`}
@@ -60,7 +68,7 @@ function Strip({ name, days }: { name: string; days: DayRow[] }) {
           style={{ left: edge === 'center' ? `${((i + 0.5) / days.length) * 100}%` : edge === 'left' ? 0 : undefined, right: edge === 'right' ? 0 : undefined }}
           className={`pointer-events-none absolute bottom-full z-10 mb-2 w-max max-w-[220px] rounded-lg border border-[#E5E7EB] bg-white px-3 py-2 text-xs ${edge === 'center' ? '-translate-x-1/2' : ''}`}
         >
-          <div className="font-medium text-neutral-900">{dayLabel(d.date)}</div>
+          <div className="font-medium text-neutral-900">{dayLabel(d.start)}</div>
           {d.uptime_pct === null ? (
             <div className="text-neutral-500">No data</div>
           ) : (
@@ -77,18 +85,19 @@ function Strip({ name, days }: { name: string; days: DayRow[] }) {
 
 export default function StatusPage() {
   const { workspace } = useParams()
+  const [range, setRange] = useState<Range>('90d')
   const [data, setData] = useState<{ components: Component[]; incidents: Incident[] } | null>(null)
   const [error, setError] = useState(false)
 
   useEffect(() => {
     const load = () =>
-      api<{ components: Component[]; incidents: Incident[] }>(`/status/${workspace}`)
+      api<{ components: Component[]; incidents: Incident[] }>(`/status/${workspace}?range=${range}`)
         .then((d) => { setData(d!); setError(false) })
         .catch((e) => { if (e?.status === 404) { setData({ components: [], incidents: [] }); setError(false) } else setError(true) })
     void load()
     const id = setInterval(() => { if (document.visibilityState === 'visible') void load() }, 60000)
     return () => clearInterval(id)
-  }, [workspace])
+  }, [workspace, range])
 
   if (data === null && !error) return <p role="status" className="p-12 text-center text-sm text-neutral-500">Loading…</p>
   const items = data?.components ?? []
@@ -118,7 +127,19 @@ export default function StatusPage() {
           <section className="mt-8">
             <div className="flex items-baseline justify-between">
               <h2 className="text-[15px] font-semibold text-neutral-900">Service status</h2>
-              <span className="text-sm text-neutral-500">Last 90 days</span>
+              <div role="group" aria-label="Time range" className="flex rounded-lg border border-[#E5E7EB] p-0.5 text-xs">
+                {ranges.map((r) => (
+                  <button
+                    key={r.id}
+                    type="button"
+                    aria-pressed={range === r.id}
+                    onClick={() => setRange(r.id)}
+                    className={`rounded-md px-2.5 py-1 ${range === r.id ? 'bg-neutral-900 text-white' : 'text-neutral-500 hover:text-neutral-900'}`}
+                  >
+                    {r.text}
+                  </button>
+                ))}
+              </div>
             </div>
             <ul className="mt-3 divide-y divide-[#E5E7EB] rounded-[10px] border border-[#E5E7EB] px-5">
               {items.map((c) => (
@@ -127,9 +148,9 @@ export default function StatusPage() {
                     <span className="min-w-0 truncate text-sm font-medium text-neutral-900">{c.name}</span>
                     <span className={`shrink-0 text-xs font-normal ${text[c.state]}`}>{label[c.state]}</span>
                   </div>
-                  <Strip name={c.name} days={c.days} />
+                  <Strip name={c.name} days={c.buckets} range={range} />
                   <div className="mt-2 flex justify-between text-xs text-neutral-500">
-                    <span>{c.days.length} days ago</span>
+                    <span>{ranges.find((r) => r.id === range)!.text} ago</span>
                     <span className="tabular-nums">{c.uptime_pct === null ? 'No uptime data' : `${c.uptime_pct.toFixed(2)}% uptime`}</span>
                     <span>Today</span>
                   </div>
