@@ -25,6 +25,7 @@ services:
     build: { context: ., dockerfile: infra/api.Dockerfile }
     restart: unless-stopped
     environment:
+      APP_NAME: stillup
       APP_ENV: production
       APP_DEBUG: "false"
       APP_KEY: ${APP_KEY:?set APP_KEY in .env}

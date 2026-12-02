@@ -1,0 +1,210 @@
+openapi: 3.1.0
+info:
+  title: stillup API
+  version: 0.1.0
+  description: |
+    Dashboard and automation API. Success bodies are `{ "data": ... }`; errors are
+    `{ "message": ..., "errors": { field: [..] } }` (`errors` only on 422).
+    Cookie auth: call `GET /sanctum/csrf-cookie`, then send the `X-XSRF-TOKEN` header on writes.
+servers:
+  - url: /api/v1
+tags:
+  - name: Health
+  - name: Setup
+  - name: Auth
+  - name: Members
+paths:
+  /health/live:
+    get:
+      tags: [Health]
+      summary: Process liveness
+      security: []
+      responses:
+        '200':
+          description: Auth none. Process is up.
+          content:
+            application/json:
+              example: { status: ok }
+  /health/ready:
+    get:
+      tags: [Health]
+      summary: Dependency readiness (database, Redis)
+      security: []
+      responses:
+        '200':
+          description: Auth none. All dependencies reachable.
+          content:
+            application/json:
+              example: { status: ok, checks: { database: ok, redis: ok } }
+        '503':
+          description: A dependency failed. No error detail is exposed.
+          content:
+            application/json:
+              example: { status: fail, checks: { database: ok, redis: fail } }
+  /setup:
+    get:
+      tags: [Setup]
+      summary: Is the instance installed?
+      security: []
+      responses:
+        '200':
+          description: Auth none.
+          content:
+            application/json:
+              example: { data: { installed: false } }
+    post:
+      tags: [Setup]
+      summary: Create the first owner and workspace
+      description: Auth none, but only while no user exists. Rate limited to 5 per minute.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example:
+              name: Ada
+              email: ada@example.com
+              password: correct-horse-battery
+              password_confirmation: correct-horse-battery
+              workspace_name: Acme
+      responses:
+        '201':
+          description: Created and signed in.
+          content:
+            application/json:
+              example: { data: { id: 01JABC, name: Ada, email: ada@example.com, workspaces: [{ id: 01JDEF, name: Acme, role: owner }] } }
+        '400': { $ref: '#/components/responses/BadOrigin' }
+        '409':
+          description: Already installed.
+          content:
+            application/json:
+              example: { message: Already installed. }
+        '422': { $ref: '#/components/responses/Validation' }
+        '429': { $ref: '#/components/responses/TooMany' }
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Sign in with email and password
+      description: Auth none. Rate limited to 5 per minute.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example: { email: ada@example.com, password: correct-horse-battery }
+      responses:
+        '200':
+          description: Signed in; session cookie set.
+          content:
+            application/json:
+              example: { data: { id: 01JABC, name: Ada, email: ada@example.com, workspaces: [{ id: 01JDEF, name: Acme, role: owner }] } }
+        '400': { $ref: '#/components/responses/BadOrigin' }
+        '422': { $ref: '#/components/responses/Validation' }
+        '429': { $ref: '#/components/responses/TooMany' }
+  /auth/logout:
+    post:
+      tags: [Auth]
+      summary: Sign out
+      description: Auth required. Session cookie (ends the session) or bearer token (revokes that token).
+      security: [{ session: [] }, { bearer: [] }]
+      responses:
+        '204': { description: Signed out. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+  /user:
+    get:
+      tags: [Auth]
+      summary: Current user and workspace roles
+      description: Auth required (session or token).
+      security: [{ session: [] }, { bearer: [] }]
+      responses:
+        '200':
+          description: The signed-in user.
+          content:
+            application/json:
+              example: { data: { id: 01JABC, name: Ada, email: ada@example.com, workspaces: [{ id: 01JDEF, name: Acme, role: owner }] } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+  /workspaces/{workspace}/members:
+    parameters:
+      - { name: workspace, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [Members]
+      summary: List members
+      description: Auth required. Any member role. Non-members get 404.
+      security: [{ session: [] }, { bearer: [] }]
+      responses:
+        '200':
+          description: Members, oldest first.
+          content:
+            application/json:
+              example: { data: [{ id: 01JGHI, role: owner, user: { id: 01JABC, name: Ada, email: ada@example.com } }] }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /workspaces/{workspace}/members/{member}:
+    parameters:
+      - { name: workspace, in: path, required: true, schema: { type: string } }
+      - { name: member, in: path, required: true, schema: { type: string } }
+    patch:
+      tags: [Members]
+      summary: Change a member's role
+      description: Auth required. Owner or admin. Only owners may grant or change the owner role.
+      security: [{ session: [] }, { bearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example: { role: editor }
+      responses:
+        '200':
+          description: Updated member.
+          content:
+            application/json:
+              example: { data: { id: 01JGHI, role: editor, user: { id: 01JJKL, name: Bo, email: bo@example.com } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Would leave the workspace without an owner.
+          content:
+            application/json:
+              example: { message: A workspace must keep at least one owner. }
+        '422': { $ref: '#/components/responses/Validation' }
+    delete:
+      tags: [Members]
+      summary: Remove a member
+      description: Auth required. Owner or admin. Only owners may remove owners.
+      security: [{ session: [] }, { bearer: [] }]
+      responses:
+        '204': { description: Removed. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Would leave the workspace without an owner.
+          content:
+            application/json:
+              example: { message: A workspace must keep at least one owner. }
+components:
+  securitySchemes:
+    session: { type: apiKey, in: cookie, name: stillup-session }
+    bearer: { type: http, scheme: bearer }
+  responses:
+    BadOrigin:
+      description: Request origin is not in SANCTUM_STATEFUL_DOMAINS, so no session exists. Nothing was written.
+      content: { application/json: { example: { message: Request origin is not a stateful domain. Add it to SANCTUM_STATEFUL_DOMAINS. } } }
+    Unauthenticated:
+      description: Not signed in.
+      content: { application/json: { example: { message: Unauthenticated. } } }
+    Forbidden:
+      description: Signed in but not allowed.
+      content: { application/json: { example: { message: This action is unauthorized. } } }
+    NotFound:
+      description: Not found, or not visible to you.
+      content: { application/json: { example: { message: Not Found. } } }
+    Validation:
+      description: Invalid input.
+      content:
+        application/json:
+          example: { message: The email field is required., errors: { email: [The email field is required.] } }
+    TooMany:
+      description: Rate limited.
+      content: { application/json: { example: { message: Too Many Attempts. } } }
