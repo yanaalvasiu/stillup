@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\Role;
+use App\Http\Controllers\Concerns\ChecksWorkspaceAccess;
 use App\Models\Workspace;
 use App\Models\WorkspaceMember;
 use Illuminate\Http\JsonResponse;
@@ -12,6 +13,8 @@ use Illuminate\Validation\Rule;
 
 class WorkspaceMemberController extends Controller
 {
+    use ChecksWorkspaceAccess;
+
     public function index(Request $request, Workspace $workspace): JsonResponse
     {
         $this->actor($request, $workspace);
@@ -51,23 +54,6 @@ class WorkspaceMemberController extends Controller
         });
 
         return response()->json(null, 204);
-    }
-
-    /** Caller's membership. 404 (not 403) for non-members so workspace ids do not leak. */
-    private function actor(Request $request, Workspace $workspace, bool $manage = false): WorkspaceMember
-    {
-        $actor = $workspace->members()->where('user_id', $request->user()->id)->first();
-        abort_if($actor === null, 404);
-        abort_if($manage && ! $actor->role->canManageMembers(), 403);
-
-        return $actor;
-    }
-
-    /** Only owners may touch owners or grant owner. */
-    private function authorizeChange(Role $actor, Role $current, ?Role $new = null): void
-    {
-        $touchesOwner = $current === Role::Owner || $new === Role::Owner;
-        abort_if($touchesOwner && $actor !== Role::Owner, 403);
     }
 
     /** Re-reads the target scoped to this workspace, locking all owner rows plus the target. */

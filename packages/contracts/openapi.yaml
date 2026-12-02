@@ -165,6 +165,101 @@ paths:
             application/json:
               example: { data: { id: 01JABC, name: Ada, email: ada@example.com, workspaces: [{ id: 01JDEF, name: Acme, role: owner }] } }
         '401': { $ref: '#/components/responses/Unauthenticated' }
+  /invitations/accept:
+    post:
+      tags: [Members]
+      summary: Accept a workspace invitation
+      description: |
+        Auth none for a new email: creates the account and signs in (requires a stateful origin).
+        If the email already has an account, the caller must be signed in as that user.
+        Tokens are single-use and expire after 7 days. Rate limited to 5 per minute.
+      security: [{}, { session: [] }, { bearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example:
+              token: 9aZ...
+              email: bo@example.com
+              name: Bo
+              password: a-long-password-1
+              password_confirmation: a-long-password-1
+      responses:
+        '200':
+          description: Existing account joined the workspace.
+          content:
+            application/json:
+              example: { data: { id: 01JJKL, name: Bo, email: bo@example.com, workspaces: [{ id: 01JDEF, name: Acme, role: editor }] } }
+        '201':
+          description: Account created, joined and signed in.
+          content:
+            application/json:
+              example: { data: { id: 01JJKL, name: Bo, email: bo@example.com, workspaces: [{ id: 01JDEF, name: Acme, role: editor }] } }
+        '400': { $ref: '#/components/responses/BadOrigin' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422':
+          description: Invalid input, or the invitation is invalid, expired or already used.
+          content:
+            application/json:
+              example: { message: This invitation is invalid or has expired., errors: { token: [This invitation is invalid or has expired.] } }
+        '429': { $ref: '#/components/responses/TooMany' }
+  /workspaces/{workspace}/invitations:
+    parameters:
+      - { name: workspace, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [Members]
+      summary: List pending invitations
+      description: Auth required. Owner or admin. Non-members get 404.
+      security: [{ session: [] }, { bearer: [] }]
+      responses:
+        '200':
+          description: Pending invitations, oldest first.
+          content:
+            application/json:
+              example: { data: [{ id: 01JMNO, email: bo@example.com, role: editor, expires_at: '2026-12-09T10:00:00+00:00' }] }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Members]
+      summary: Invite someone by email
+      description: Auth required. Owner or admin; only owners may invite as owner. Re-inviting replaces the pending invitation. The token is only ever emailed.
+      security: [{ session: [] }, { bearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example: { email: bo@example.com, role: editor }
+      responses:
+        '201':
+          description: Invitation created and emailed.
+          content:
+            application/json:
+              example: { data: { id: 01JMNO, email: bo@example.com, role: editor, expires_at: '2026-12-09T10:00:00+00:00' } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: That person is already a member.
+          content:
+            application/json:
+              example: { message: That person is already a member. }
+        '422': { $ref: '#/components/responses/Validation' }
+  /workspaces/{workspace}/invitations/{invitation}:
+    parameters:
+      - { name: workspace, in: path, required: true, schema: { type: string } }
+      - { name: invitation, in: path, required: true, schema: { type: string } }
+    delete:
+      tags: [Members]
+      summary: Revoke a pending invitation
+      description: Auth required. Owner or admin; only owners may revoke an owner invitation.
+      security: [{ session: [] }, { bearer: [] }]
+      responses:
+        '204': { description: Revoked. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /workspaces/{workspace}/members:
     parameters:
       - { name: workspace, in: path, required: true, schema: { type: string } }

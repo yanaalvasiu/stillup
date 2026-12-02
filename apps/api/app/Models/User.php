@@ -20,6 +20,21 @@ class User extends Authenticatable
     /** @use HasFactory<UserFactory> */
     use HasApiTokens, HasFactory, HasUlids, Notifiable;
 
+    /** Shape returned to the SPA after sign-in. */
+    public function summary(): array
+    {
+        return [
+            'id' => $this->id,
+            'name' => $this->name,
+            'email' => $this->email,
+            'workspaces' => $this->memberships()->with('workspace')->get()->map(fn ($m) => [
+                'id' => $m->workspace_id,
+                'name' => $m->workspace->name,
+                'role' => $m->role->value,
+            ])->all(),
+        ];
+    }
+
     public function memberships(): HasMany
     {
         return $this->hasMany(WorkspaceMember::class);
