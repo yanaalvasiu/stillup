@@ -59,7 +59,7 @@ paths:
     post:
       tags: [Setup]
       summary: Create the first owner and workspace
-      description: Auth none, but only while no user exists. Rate limited to 5 per minute.
+      description: Auth none, but only while no user exists. Rate limited to 5 per minute. `timezone` is optional, an IANA name (default `UTC`).
       security: []
       requestBody:
         required: true
@@ -71,12 +71,13 @@ paths:
               password: correct-horse-battery
               password_confirmation: correct-horse-battery
               workspace_name: Acme
+              timezone: Europe/Berlin
       responses:
         '201':
           description: Created and signed in.
           content:
             application/json:
-              example: { data: { id: 01JABC, name: Ada, email: ada@example.com, workspaces: [{ id: 01JDEF, name: Acme, role: owner }] } }
+              example: { data: { id: 01JABC, name: Ada, email: ada@example.com, workspaces: [{ id: 01JDEF, name: Acme, timezone: Europe/Berlin, role: owner }] } }
         '400': { $ref: '#/components/responses/BadOrigin' }
         '409':
           description: Already installed.
