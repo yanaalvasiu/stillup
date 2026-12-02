@@ -2,6 +2,7 @@
 
 namespace App\Monitoring;
 
+use App\Models\MaintenanceWindow;
 use App\Models\Monitor;
 use App\Models\MonitorCheck;
 use App\Models\MonitorStateEvent;
@@ -9,7 +10,8 @@ use Carbon\CarbonImmutable;
 
 /**
  * uptime = (known - downtime) / known. Only up/down observations count; each covers time until the
- * next one, at most 2x the interval. Everything else is unknown, except paused time, which is excluded.
+ * next one, at most 2x the interval. Everything else is unknown, except paused time and maintenance windows, which are excluded
+ * (a monitor that is down during maintenance accrues no downtime).
  * No known time gives null, never 100%.
  * Uses the server-clamped time and scheduled runs only (confirmation retries are not samples).
  * shortcut: loads every check in the window, so it only works while raw checks exist (see Rollups::RAW_DAYS);
@@ -52,12 +54,58 @@ class Availability
             $paused[] = [$pausedSince, $to->getTimestamp()];
         }
 
-        return self::compute($obs, $cap, $down, $from->getTimestamp(), $to->getTimestamp(), $paused);
+        $windows = MaintenanceWindow::where('monitor_id', $m->id)->where('starts_at', '<', $to)->where('ends_at', '>', $from)->get(['starts_at', 'ends_at'])
+            ->map(fn ($w) => [$w->starts_at->getTimestamp(), $w->ends_at->getTimestamp()])->all();
+
+        return self::compute($obs, $cap, $down, $from->getTimestamp(), $to->getTimestamp(), [...$paused, ...$windows]);
     }
 
-    /** Pure core. $obs: sorted observation timestamps; $down and $excluded (paused): disjoint [start, end] intervals; all in unix seconds. */
+    /** Sorted union of intervals, so overlapping pauses and maintenance windows are never subtracted twice. */
+    private static function merge(array $intervals): array
+    {
+        usort($intervals, fn ($a, $b) => $a[0] <=> $b[0]);
+        $out = [];
+        foreach ($intervals as [$a, $b]) {
+            if ($out && $a <= $out[count($out) - 1][1]) {
+                $out[count($out) - 1][1] = max($out[count($out) - 1][1], $b);
+            } else {
+                $out[] = [$a, $b];
+            }
+        }
+
+        return $out;
+    }
+
+    /** Parts of $a that are not inside the (merged) $cut intervals. */
+    private static function subtract(array $a, array $cut): array
+    {
+        $out = [];
+        foreach ($a as [$s, $e]) {
+            foreach ($cut as [$cs, $ce]) {
+                if ($ce <= $s || $cs >= $e) {
+                    continue;
+                }
+                if ($cs > $s) {
+                    $out[] = [$s, $cs];
+                }
+                $s = max($s, $ce);
+                if ($s >= $e) {
+                    break;
+                }
+            }
+            if ($s < $e) {
+                $out[] = [$s, $e];
+            }
+        }
+
+        return $out;
+    }
+
+    /** Pure core. $obs: sorted observation timestamps; $down: disjoint and $excluded (paused, maintenance; may overlap) [start, end] intervals; all in unix seconds. */
     public static function compute(array $obs, int $cap, array $down, int $from, int $to, array $excluded = []): array
     {
+        $excluded = self::merge($excluded);
+        $down = self::subtract($down, $excluded);
         $overlap = fn (int $a, int $b) => array_sum(array_map(fn ($x) => max(0, min($b, $x[1]) - max($a, $x[0])), $excluded));
         $known = $downtime = 0;
         foreach ($obs as $i => $t) {

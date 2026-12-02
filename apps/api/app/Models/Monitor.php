@@ -28,6 +28,11 @@ class Monitor extends Model
         return $this->hasMany(MonitorCheck::class);
     }
 
+    public function maintenanceWindows(): HasMany
+    {
+        return $this->hasMany(MaintenanceWindow::class);
+    }
+
     public function latestCheck(): HasOne
     {
         return $this->hasOne(MonitorCheck::class)->latestOfMany('observed_at');

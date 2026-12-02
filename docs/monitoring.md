@@ -47,8 +47,8 @@ Confirmation checks are `purpose = retry` runs. They count toward consecutive fa
 - Each up/down observation covers the time until the next one, at most twice the interval. All other time is unknown.
 - Downtime is time spent in `down`, taken from state events, so it starts at the first failure.
 - No known time gives N/A (`null`), never 100%.
-- Paused time is excluded from both the window and known time, so it does not count as unknown. Maintenance windows do not exist yet.
-- Maintenance windows do not exist yet, so nothing is excluded for them.
+- Paused time and maintenance windows are excluded from the window, known time and downtime, so they do not count as unknown, and a monitor that is down during maintenance accrues no downtime. Overlapping exclusions are counted once.
+- Maintenance windows (`/monitors/{monitor}/maintenance-windows`) are per monitor, at most 7 days long. They cannot start in the past and cannot be removed once started, because rollups are final once written. Incidents and the public status page are not changed by a window yet.
 
 ## Rollups and retention
 
