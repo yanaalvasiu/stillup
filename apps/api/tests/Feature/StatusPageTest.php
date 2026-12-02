@@ -1,0 +1,127 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\Role;
+use App\Models\Monitor;
+use App\Models\MonitorStateEvent;
+use App\Models\User;
+use App\Models\Workspace;
+use Carbon\CarbonImmutable;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Tests\TestCase;
+
+class StatusPageTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private Workspace $ws;
+
+    private CarbonImmutable $now;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->now = CarbonImmutable::parse('2026-03-10 12:00:00');
+        $this->travelTo($this->now);
+        $this->ws = Workspace::create(['name' => 'Acme']);
+    }
+
+    private function monitor(array $o = [], ?Workspace $ws = null): Monitor
+    {
+        $m = Monitor::create($o + ['workspace_id' => ($ws ?? $this->ws)->id, 'name' => 'Site', 'url' => 'https://secret.example.com/internal', 'published' => true]);
+
+        return $m;
+    }
+
+    private function day(Monitor $m, string $date, int $known, int $down): void
+    {
+        DB::table('monitor_rollups')->insert(['monitor_id' => $m->id, 'period' => 'day', 'bucket_start' => $date, 'window_seconds' => 86400, 'known_seconds' => $known,
+            'downtime_seconds' => $down, 'computed_at' => $this->now]);
+    }
+
+    private function url(?Workspace $ws = null): string
+    {
+        return '/api/v1/status/'.($ws ?? $this->ws)->id;
+    }
+
+    public function test_is_public_and_exposes_only_the_whitelist(): void
+    {
+        $this->monitor(['name' => 'Homepage']);
+        $res = $this->getJson($this->url())->assertOk();
+
+        $c = $res->json('data.components.0');
+        $this->assertSame(['days', 'name', 'state', 'uptime_pct'], collect(array_keys($c))->sort()->values()->all());
+        $this->assertSame(['date', 'status'], array_keys($c['days'][0]));
+        $this->assertStringNotContainsString('secret.example.com', $res->getContent());
+    }
+
+    public function test_only_published_monitors_of_that_workspace_appear_and_empty_looks_like_missing(): void
+    {
+        $this->monitor(['name' => 'Shown']);
+        $this->monitor(['name' => 'Hidden', 'published' => false]);
+        $other = Workspace::create(['name' => 'Other']);
+        $this->monitor(['name' => 'Elsewhere'], $other);
+
+        $this->assertSame(['Shown'], collect($this->getJson($this->url())->json('data.components'))->pluck('name')->all());
+
+        $empty = Workspace::create(['name' => 'Empty']);
+        $this->getJson($this->url($empty))->assertNotFound();
+        $this->getJson('/api/v1/status/01ARZ3NDEKTSV4RRFFQ69G5FAV')->assertNotFound();
+    }
+
+    public function test_ninety_days_oldest_first_with_gaps_unknown_and_correct_day_status(): void
+    {
+        $m = $this->monitor();
+        $this->day($m, '2026-03-09', 86400, 0);      // ok
+        $this->day($m, '2026-03-08', 86400, 600);    // down
+        $this->day($m, '2026-03-07', 0, 0);          // no known time
+        $days = collect($this->getJson($this->url())->json('data.components.0.days'));
+
+        $this->assertCount(90, $days);
+        $this->assertSame(['2025-12-11', '2026-03-10'], [$days->first()['date'], $days->last()['date']]);
+        $by = $days->pluck('status', 'date');
+        $this->assertSame(['ok', 'down', 'unknown', 'unknown'], [$by['2026-03-09'], $by['2026-03-08'], $by['2026-03-07'], $by['2026-03-10']], 'today has no checks yet');
+        $this->assertSame(88, $days->where('status', 'unknown')->count());
+    }
+
+    public function test_uptime_sums_seconds_and_is_null_without_known_time(): void
+    {
+        $m = $this->monitor();
+        $this->assertNull($this->getJson($this->url())->json('data.components.0.uptime_pct'));
+
+        $this->day($m, '2026-03-09', 1000, 0);
+        $this->day($m, '2026-03-08', 3000, 1000);
+        $this->assertSame(75.0, (float) $this->getJson($this->url())->json('data.components.0.uptime_pct'), '(4000-1000)/4000, not an average of day percentages');
+    }
+
+    public function test_current_state_is_mapped_and_independent_of_todays_bar(): void
+    {
+        $m = $this->monitor();
+        $m->forceFill(['last_observed_at' => $this->now])->save();
+        $map = ['up' => 'ok', 'suspect' => 'ok', 'degraded' => 'degraded', 'down' => 'down', 'recovering' => 'down', 'pending' => 'unknown', 'paused' => 'unknown'];
+        foreach ($map as $stored => $public) {
+            $m->forceFill(['current_state' => $stored])->save();
+            $this->assertSame($public, $this->getJson($this->url())->json('data.components.0.state'), $stored);
+        }
+
+        // Down earlier today, up now: today's cell says down, the current state says ok.
+        MonitorStateEvent::create(['monitor_id' => $m->id, 'old_state' => 'up', 'new_state' => 'down', 'effective_at' => $this->now->subHours(6), 'reason' => 't']);
+        MonitorStateEvent::create(['monitor_id' => $m->id, 'old_state' => 'down', 'new_state' => 'up', 'effective_at' => $this->now->subHours(5), 'reason' => 't']);
+        $m->forceFill(['current_state' => 'up'])->save();
+        $this->assertSame('ok', $this->getJson($this->url())->json('data.components.0.state'));
+    }
+
+    public function test_editors_can_publish_and_viewers_cannot(): void
+    {
+        $m = $this->monitor(['published' => false]);
+        $u = fn (Role $r) => tap(User::factory()->create(), fn ($u) => $this->ws->members()->create(['user_id' => $u->id, 'role' => $r]));
+        $url = "/api/v1/workspaces/{$this->ws->id}/monitors/$m->id";
+
+        $this->actingAs($u(Role::Viewer))->patchJson($url, ['published' => true])->assertForbidden();
+        $this->actingAs($u(Role::Editor))->patchJson($url, ['published' => true])->assertOk()->assertJsonPath('data.published', true);
+        $this->assertSame(1, $m->fresh()->revision, 'publishing is not a check change');
+        $this->actingAs($u(Role::Editor))->patchJson($url, ['published' => 'maybe'])->assertStatus(422);
+    }
+}

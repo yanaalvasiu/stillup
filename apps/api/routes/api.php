@@ -6,6 +6,7 @@ use App\Http\Controllers\IncidentController;
 use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\MonitorController;
 use App\Http\Controllers\ProbeController;
+use App\Http\Controllers\StatusController;
 use App\Http\Controllers\WorkspaceMemberController;
 use App\Http\Middleware\AuthenticateProbe;
 use Illuminate\Support\Facades\Route;
@@ -20,6 +21,8 @@ Route::prefix('v1')->group(function () {
     Route::post('auth/reset-password', [AuthController::class, 'resetPassword'])->middleware('throttle:5,1,reset');
     Route::post('invitations/accept', [InvitationController::class, 'accept'])->middleware('throttle:5,1,accept');
     Route::post('auth/login', [AuthController::class, 'login'])->middleware('throttle:5,1,login');
+
+    Route::get('status/{workspace}', [StatusController::class, 'show'])->middleware('throttle:60,1,status');
 
     Route::middleware(AuthenticateProbe::class)->prefix('probes')->group(function () {
         Route::get('jobs', [ProbeController::class, 'jobs']);

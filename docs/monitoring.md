@@ -64,3 +64,7 @@ The scheduler runs `php artisan rollups:run` every 5 minutes in the background; 
 | State events and incidents | forever |
 
 The values are constants on `App\Monitoring\Rollups`. `availability_24h` reads raw checks, so it only covers windows inside the raw retention.
+
+## Status page
+
+A monitor with `published: true` shows on `/status/{workspace id}`, fed by the public `GET /api/v1/status/{workspace}`. Each component is only its name, its current state (`ok`, `degraded`, `down`, `unknown`), 90-day uptime and one status per UTC day. Past days come from daily rollups, today from raw checks; a day with no known time is `unknown`, and uptime is `null` with no known time. The headline follows current states, so a blip earlier today does not keep it red. Nothing else about a monitor is public.

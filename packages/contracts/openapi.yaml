@@ -15,6 +15,7 @@ tags:
   - name: Members
   - name: Monitors
   - name: Incidents
+  - name: Status
   - name: Probes
 paths:
   /health/live:
@@ -336,13 +337,13 @@ paths:
           description: Monitors by name.
           content:
             application/json:
-              example: { data: [{ id: 01JMON, name: Homepage, url: 'https://example.com', method: GET, interval_seconds: 60, timeout_ms: 10000, status_min: 200, status_max: 299, latency_threshold_ms: null, degraded_threshold: 3, enabled: true, state: up, last_check: { outcome: up, error_class: null, status_code: 200, total_ms: 96, observed_at: '2026-01-01T00:00:05Z' } }] }
+              example: { data: [{ id: 01JMON, name: Homepage, url: 'https://example.com', method: GET, interval_seconds: 60, timeout_ms: 10000, status_min: 200, status_max: 299, latency_threshold_ms: null, degraded_threshold: 3, published: false, enabled: true, state: up, last_check: { outcome: up, error_class: null, status_code: 200, total_ms: 96, observed_at: '2026-01-01T00:00:05Z' } }] }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '404': { $ref: '#/components/responses/NotFound' }
     post:
       tags: [Monitors]
       summary: Create a monitor
-      description: Auth required. Owner, admin or editor. The first check is queued immediately. Defaults are method GET, interval 60, timeout 10000, status 200 to 299. Interval is 30, 60 or 300 seconds; timeout is 1000 to 30000 ms and shorter than the interval. Optional `latency_threshold_ms` (1 to 600000, null turns degraded off) and `degraded_threshold` (1 to 100, default 3) set the degraded state; see docs/monitoring.md.
+      description: Auth required. Owner, admin or editor. The first check is queued immediately. Defaults are method GET, interval 60, timeout 10000, status 200 to 299. Interval is 30, 60 or 300 seconds; timeout is 1000 to 30000 ms and shorter than the interval. Optional `published` (boolean, default false) puts the monitor's name and status on the public status page. Optional `latency_threshold_ms` (1 to 600000, null turns degraded off) and `degraded_threshold` (1 to 100, default 3) set the degraded state; see docs/monitoring.md.
       security: [{ session: [] }, { bearer: [] }]
       requestBody:
         required: true
@@ -354,7 +355,7 @@ paths:
           description: Created.
           content:
             application/json:
-              example: { data: { id: 01JMON, name: Homepage, url: 'https://example.com', method: GET, interval_seconds: 60, timeout_ms: 10000, status_min: 200, status_max: 299, latency_threshold_ms: null, degraded_threshold: 3, enabled: true, state: up, last_check: { outcome: up, error_class: null, status_code: 200, total_ms: 96, observed_at: '2026-01-01T00:00:05Z' } } }
+              example: { data: { id: 01JMON, name: Homepage, url: 'https://example.com', method: GET, interval_seconds: 60, timeout_ms: 10000, status_min: 200, status_max: 299, latency_threshold_ms: null, degraded_threshold: 3, published: false, enabled: true, state: up, last_check: { outcome: up, error_class: null, status_code: 200, total_ms: 96, observed_at: '2026-01-01T00:00:05Z' } } }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -391,7 +392,7 @@ paths:
           description: Updated.
           content:
             application/json:
-              example: { data: { id: 01JMON, name: Homepage, url: 'https://example.com', method: GET, interval_seconds: 60, timeout_ms: 10000, status_min: 200, status_max: 299, latency_threshold_ms: null, degraded_threshold: 3, enabled: true, state: up, last_check: { outcome: up, error_class: null, status_code: 200, total_ms: 96, observed_at: '2026-01-01T00:00:05Z' } } }
+              example: { data: { id: 01JMON, name: Homepage, url: 'https://example.com', method: GET, interval_seconds: 60, timeout_ms: 10000, status_min: 200, status_max: 299, latency_threshold_ms: null, degraded_threshold: 3, published: false, enabled: true, state: up, last_check: { outcome: up, error_class: null, status_code: 200, total_ms: 96, observed_at: '2026-01-01T00:00:05Z' } } }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -559,6 +560,23 @@ paths:
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/Validation' }
+  /status/{workspace}:
+    parameters:
+      - { name: workspace, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [Status]
+      summary: Public status page data
+      description: >-
+        Auth none (public), rate limited to 60 per minute. Only monitors with `published: true` appear, each as a component with its name, current state (`ok`, `degraded`, `down` or `unknown`), uptime over the last 90 UTC days and one status per day, oldest first, ending today. Days with no known time are `unknown`, never `ok`. Nothing else about a monitor is exposed. A workspace that does not exist and one with nothing published both give 404.
+      security: []
+      responses:
+        '200':
+          description: The published components.
+          content:
+            application/json:
+              example: { data: { components: [{ name: Homepage, state: ok, uptime_pct: 99.95, days: [{ date: '2026-01-01', status: ok }] }] } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooMany' }
   /probes/jobs:
     get:
       tags: [Probes]
