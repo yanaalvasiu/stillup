@@ -1,0 +1,124 @@
+<?php
+
+namespace App\Monitoring;
+
+use App\Models\CheckRun;
+use App\Models\Incident;
+use App\Models\IncidentEvent;
+use App\Models\Monitor;
+use App\Models\MonitorCheck;
+use App\Models\MonitorStateEvent;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Str;
+
+/**
+ * Moves a monitor through pending/up/suspect/down/recovering from up/down observations.
+ * Runs inside the ingest transaction with the run already locked; it locks the monitor next
+ * (run, then monitor, everywhere). `unknown` outcomes and expired runs never reach it.
+ */
+class Evaluator
+{
+    /** Seconds between confirmation attempts after a failure. */
+    public const RETRY_AFTER = 10;
+
+    public function apply(CheckRun $run, MonitorCheck $check, CarbonImmutable $now): void
+    {
+        $m = Monitor::whereKey($run->monitor_id)->lock('for update')->first();
+        if ($check->outcome === 'unknown' || $run->revision !== $m->revision) {
+            return;
+        }
+        // Order by the server-owned slot, not the probe's clock: a late result cannot overwrite newer state.
+        if ($m->last_scheduled_at && $run->scheduled_at <= $m->last_scheduled_at) {
+            return;
+        }
+        $at = $check->observed_at->max($run->scheduled_at)->min($now);
+        $m->last_scheduled_at = $run->scheduled_at;
+        $m->last_observed_at = $at;
+
+        $check->outcome === 'down' ? $this->failure($m, $run, $at) : $this->success($m, $run, $at);
+        $m->save();
+    }
+
+    private function failure(Monitor $m, CheckRun $run, CarbonImmutable $at): void
+    {
+        $m->consecutive_successes = 0;
+        $m->first_success_at = null;
+        $m->consecutive_failures++;
+        if ($m->consecutive_failures === 1) {
+            $m->first_failure_at = $at;
+        }
+
+        if (in_array($m->current_state, ['down', 'recovering'], true)) {
+            $this->move($m, 'down', $at, 'failure after recovery start', $run); // incident stays open
+        } elseif ($m->consecutive_failures >= $m->failure_threshold) {
+            $this->open($m, $run); // backdated to the first failure
+        } else {
+            $this->move($m, 'suspect', $at, 'first failure', $run);
+            $this->scheduleRetry($m, $at);
+        }
+    }
+
+    private function success(Monitor $m, CheckRun $run, CarbonImmutable $at): void
+    {
+        $m->consecutive_failures = 0;
+        $m->first_failure_at = null;
+        $m->consecutive_successes++;
+        if ($m->consecutive_successes === 1) {
+            $m->first_success_at = $at;
+        }
+
+        if (! in_array($m->current_state, ['down', 'recovering'], true)) {
+            $this->move($m, 'up', $at, 'check passed', $run); // also clears suspicion
+        } elseif ($m->consecutive_successes >= $m->recovery_threshold) {
+            $this->resolve($m, $run);
+        } else {
+            $this->move($m, 'recovering', $at, 'first success', $run);
+        }
+    }
+
+    private function open(Monitor $m, CheckRun $run): void
+    {
+        $started = $m->first_failure_at;
+        $incident = Incident::create(['workspace_id' => $m->workspace_id, 'monitor_id' => $m->id, 'started_at' => $started]);
+        IncidentEvent::create(['incident_id' => $incident->id, 'transition' => 'opened', 'occurred_at' => $started]);
+        $this->move($m, 'down', $started, 'failure threshold reached', $run);
+    }
+
+    private function resolve(Monitor $m, CheckRun $run): void
+    {
+        $effective = $m->first_success_at; // recovery counts from the first success
+        $incident = Incident::where('monitor_id', $m->id)->where('condition', 'down')->where('status', '<>', 'resolved')->first();
+        $incident?->update(['status' => 'resolved', 'resolved_at' => $effective]);
+        if ($incident) {
+            IncidentEvent::create(['incident_id' => $incident->id, 'transition' => 'resolved', 'occurred_at' => $effective]);
+        }
+        $this->move($m, 'up', $effective, 'recovery threshold reached', $run);
+    }
+
+    private function move(Monitor $m, string $to, CarbonImmutable $effective, string $reason, CheckRun $run): void
+    {
+        if ($m->current_state === $to) {
+            return;
+        }
+        MonitorStateEvent::create([
+            'monitor_id' => $m->id, 'old_state' => $m->current_state, 'new_state' => $to,
+            'effective_at' => $effective, 'reason' => $reason, 'check_run_id' => $run->id,
+        ]);
+        $m->current_state = $to;
+    }
+
+    /** One confirmation attempt at a time. A colliding regular slot simply serves as the confirmation. */
+    private function scheduleRetry(Monitor $m, CarbonImmutable $at): void
+    {
+        $pending = CheckRun::where('monitor_id', $m->id)->where('purpose', 'retry')->whereIn('status', ['queued', 'leased'])->exists();
+        if ($pending) {
+            return;
+        }
+        $when = $at->addSeconds(self::RETRY_AFTER)->startOfSecond();
+        CheckRun::insertOrIgnore([
+            'id' => (string) Str::ulid(), 'monitor_id' => $m->id, 'scheduled_at' => $when, 'revision' => $m->revision,
+            'deadline_at' => Scheduler::deadline($when, $m->timeout_ms), 'status' => 'queued', 'purpose' => 'retry',
+            'created_at' => $at, 'updated_at' => $at,
+        ]);
+    }
+}
