@@ -117,7 +117,6 @@ packages/contracts OpenAPI spec (checked against routes by a test)
 infra/            Dockerfiles and nginx config (one origin for SPA + API)
 .github/workflows CI: API tests on Postgres, web lint and build
 compose.yaml      postgres, redis, api (php-fpm), proxy (nginx)
-plan.md           Full design and roadmap
 ```
 
 ## Design notes
@@ -131,18 +130,18 @@ Sanctum cookie authentication needs the dashboard and API on the same origin. ng
 <details>
 <summary>Why PostgreSQL and Redis?</summary>
 
-PostgreSQL gives partial indexes, range partitioning and transactional constraints for check history and incidents. Redis backs queues, cache and sessions. See section 3 of [plan.md](plan.md) for the trade-offs.
+PostgreSQL gives partial indexes, range partitioning and transactional constraints for check history and incidents. Redis backs queues, cache and sessions.
 </details>
 
 <details>
 <summary>How is uptime calculated?</summary>
 
-Only known, eligible time counts. Gaps in observation are shown as unknown, never as uptime, and monitoring failures are not treated as target downtime. Details are in section 6 of [plan.md](plan.md).
+Only known, eligible time counts. Gaps in observation are shown as unknown, never as uptime, and monitoring failures are not treated as target downtime.
 </details>
 
 ## Roadmap
 
-Phases A to E are laid out in [plan.md](plan.md#15-roadmap-incremental-estimates-not-commitments). Open decisions (license, hosting budget, retention) are listed in section 17 of the plan.
+Work is tracked in [GitHub issues](https://github.com/yanaalvasiu/stillup/issues). Next up: the setup wizard and login UI, then the monitoring engine.
 
 ## License
 
