@@ -52,8 +52,8 @@ class StatusPageTest extends TestCase
         $res = $this->getJson($this->url())->assertOk();
 
         $c = $res->json('data.components.0');
-        $this->assertSame(['days', 'name', 'state', 'uptime_pct'], collect(array_keys($c))->sort()->values()->all());
-        $this->assertSame(['date', 'status', 'uptime_pct', 'downtime_seconds'], array_keys($c['days'][0]));
+        $this->assertSame(['buckets', 'name', 'state', 'uptime_pct'], collect(array_keys($c))->sort()->values()->all());
+        $this->assertSame(['start', 'status', 'uptime_pct', 'downtime_seconds'], array_keys($c['buckets'][0]));
         $this->assertStringNotContainsString('secret.example.com', $res->getContent());
     }
 
@@ -95,15 +95,15 @@ class StatusPageTest extends TestCase
         $this->day($m, '2026-03-09', 86400, 0);      // ok
         $this->day($m, '2026-03-08', 86400, 600);    // down
         $this->day($m, '2026-03-07', 0, 0);          // no known time
-        $days = collect($this->getJson($this->url())->json('data.components.0.days'));
+        $days = collect($this->getJson($this->url())->json('data.components.0.buckets'));
 
         $this->assertCount(90, $days);
-        $this->assertSame(['2025-12-11', '2026-03-10'], [$days->first()['date'], $days->last()['date']]);
-        $by = $days->pluck('status', 'date');
+        $this->assertSame(['2025-12-11', '2026-03-10'], [$days->first()['start'], $days->last()['start']]);
+        $by = $days->pluck('status', 'start');
         $this->assertSame(['ok', 'down', 'unknown', 'unknown'], [$by['2026-03-09'], $by['2026-03-08'], $by['2026-03-07'], $by['2026-03-10']], 'today has no checks yet');
         $this->assertSame(88, $days->where('status', 'unknown')->count());
-        $this->assertSame([99.306, 600], [$days->firstWhere('date', '2026-03-08')['uptime_pct'], $days->firstWhere('date', '2026-03-08')['downtime_seconds']]);
-        $this->assertSame([null, 0], [$days->firstWhere('date', '2026-03-07')['uptime_pct'], $days->firstWhere('date', '2026-03-07')['downtime_seconds']], 'no data is not 0% and not downtime');
+        $this->assertSame([99.306, 600], [$days->firstWhere('start', '2026-03-08')['uptime_pct'], $days->firstWhere('start', '2026-03-08')['downtime_seconds']]);
+        $this->assertSame([null, 0], [$days->firstWhere('start', '2026-03-07')['uptime_pct'], $days->firstWhere('start', '2026-03-07')['downtime_seconds']], 'no data is not 0% and not downtime');
     }
 
     public function test_uptime_sums_seconds_and_is_null_without_known_time(): void
@@ -143,5 +143,31 @@ class StatusPageTest extends TestCase
         $this->actingAs($u(Role::Editor))->patchJson($url, ['published' => true])->assertOk()->assertJsonPath('data.published', true);
         $this->assertSame(1, $m->fresh()->revision, 'publishing is not a check change');
         $this->actingAs($u(Role::Editor))->patchJson($url, ['published' => 'maybe'])->assertStatus(422);
+    }
+
+    private function hour(Monitor $m, string $at, int $known, int $down): void
+    {
+        DB::table('monitor_rollups')->insert(['monitor_id' => $m->id, 'period' => 'hour', 'bucket_start' => $at, 'window_seconds' => 3600, 'known_seconds' => $known,
+            'downtime_seconds' => $down, 'computed_at' => $this->now]);
+    }
+
+    public function test_hourly_and_daily_ranges_have_the_right_bucket_counts_and_default_is_90_days(): void
+    {
+        $m = $this->monitor();
+        $this->hour($m, '2026-03-10 09:00:00', 3600, 360);
+        $count = fn (string $q) => count($this->getJson($this->url().$q)->assertOk()->json('data.components.0.buckets'));
+
+        $this->assertSame([24, 168, 30, 90, 90], [$count('?range=24h'), $count('?range=7d'), $count('?range=30d'), $count('?range=90d'), $count('')]);
+
+        $b = collect($this->getJson($this->url().'?range=24h')->json('data.components.0.buckets'));
+        $this->assertSame(['2026-03-09T13:00:00Z', '2026-03-10T12:00:00Z'], [$b->first()['start'], $b->last()['start']]);
+        $this->assertSame([90, 360], [$b->firstWhere('start', '2026-03-10T09:00:00Z')['uptime_pct'], $b->firstWhere('start', '2026-03-10T09:00:00Z')['downtime_seconds']]);
+        $this->assertSame('24h', $this->getJson($this->url().'?range=24h')->json('data.range'));
+    }
+
+    public function test_unknown_range_is_rejected(): void
+    {
+        $this->monitor();
+        $this->getJson($this->url().'?range=1y')->assertStatus(422);
     }
 }

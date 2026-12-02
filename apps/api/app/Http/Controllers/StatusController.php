@@ -8,20 +8,24 @@ use App\Models\Workspace;
 use App\Monitoring\Availability;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Public, so it is a whitelist: a component is only name, current state, 90-day uptime and, per UTC day, a status, uptime and downtime seconds;
+ * Public, so it is a whitelist: a component is only name, current state, uptime over the range and, per UTC hour or day, a status, uptime and downtime seconds;
  * an incident is only a title, a status and a start time. Nothing else (URL, method, ids, errors, latency, actors,
  * comments) leaves this class.
  */
 class StatusController extends Controller
 {
-    public const DAYS = 90;
+    /** range => [period, bucket count]. Hourly rollups are kept 90 days, so every range is covered. */
+    public const RANGES = ['24h' => ['hour', 24], '7d' => ['hour', 168], '30d' => ['day', 30], '90d' => ['day', 90]];
 
     /** An unknown workspace and one with nothing published look the same. */
-    public function show(Workspace $workspace): JsonResponse
+    public function show(Request $request, Workspace $workspace): JsonResponse
     {
+        $range = $request->query('range', '90d');
+        abort_unless(is_string($range) && isset(self::RANGES[$range]), 422, 'range must be 24h, 7d, 30d or 90d.');
         $monitors = $workspace->monitors()->where('published', true)->orderBy('name')->orderBy('id')->get();
         abort_if($monitors->isEmpty(), 404);
         $now = CarbonImmutable::now()->utc();
@@ -30,7 +34,8 @@ class StatusController extends Controller
             ->orderBy('started_at')->orderBy('id')->get();
 
         return response()->json(['data' => [
-            'components' => $monitors->map(fn (Monitor $m) => $this->component($m, $now))->all(),
+            'range' => $range,
+            'components' => $monitors->map(fn (Monitor $m) => $this->component($m, $now, ...self::RANGES[$range]))->all(),
             'incidents' => $incidents->map(fn (Incident $i) => [
                 'title' => $monitors->firstWhere('id', $i->monitor_id)->name.' outage',
                 'status' => $i->status === 'open' ? 'investigating' : 'acknowledged',
@@ -39,25 +44,29 @@ class StatusController extends Controller
         ]]);
     }
 
-    private function component(Monitor $m, CarbonImmutable $now): array
+    private function component(Monitor $m, CarbonImmutable $now, string $period, int $count): array
     {
-        $today = $now->startOfDay();
-        $first = $today->subDays(self::DAYS - 1);
-        $rows = DB::table('monitor_rollups')->where('monitor_id', $m->id)->where('period', 'day')
-            ->where('bucket_start', '>=', $first)->where('bucket_start', '<', $today)->get()
-            ->keyBy(fn ($r) => CarbonImmutable::parse($r->bucket_start)->utc()->toDateString());
+        $hourly = $period === 'hour';
+        $current = $hourly ? $now->startOfHour() : $now->startOfDay();
+        $step = fn (CarbonImmutable $t, int $n) => $hourly ? $t->addHours($n) : $t->addDays($n);
+        $first = $step($current, -($count - 1));
+        $rows = DB::table('monitor_rollups')->where('monitor_id', $m->id)->where('period', $period)
+            ->where('bucket_start', '>=', $first)->where('bucket_start', '<', $current)->get()
+            ->keyBy(fn ($r) => CarbonImmutable::parse($r->bucket_start)->utc()->toIso8601ZuluString());
 
-        // Past days come from rollups; today (no daily row yet) from the raw checks.
-        $t = Availability::forMonitor($m, $today, $now);
-        $days = [];
+        // Past buckets come from rollups; the current one (no row yet) from the raw checks. Rollups run every few minutes, so for hours
+        // the one before it may not have a row yet either.
         $known = $down = 0;
-        for ($d = $first; $d <= $today; $d = $d->addDay()) {
-            $r = $rows[$d->toDateString()] ?? null;
-            [$k, $dt] = $d == $today ? [$t['known_seconds'], $t['downtime_seconds']] : [$r->known_seconds ?? 0, $r->downtime_seconds ?? 0];
+        $buckets = [];
+        for ($b = $first; $b <= $current; $b = $step($b, 1)) {
+            $r = $rows[$b->toIso8601ZuluString()] ?? null;
+            $raw = $b == $current || ($hourly && $b == $step($current, -1) && ! $r);
+            $t = $raw ? Availability::forMonitor($m, $b, $b == $current ? $now : $step($b, 1)) : null;
+            [$k, $dt] = $raw ? [$t['known_seconds'], $t['downtime_seconds']] : [$r->known_seconds ?? 0, $r->downtime_seconds ?? 0];
             $known += $k;
             $down += $dt;
-            $days[] = [
-                'date' => $d->toDateString(), 'status' => $k === 0 ? 'unknown' : ($dt > 0 ? 'down' : 'ok'),
+            $buckets[] = [
+                'start' => $hourly ? $b->toIso8601ZuluString() : $b->toDateString(), 'status' => $k === 0 ? 'unknown' : ($dt > 0 ? 'down' : 'ok'),
                 'uptime_pct' => $k ? round(($k - $dt) / $k * 100, 3) : null, 'downtime_seconds' => $dt,
             ];
         }
@@ -68,7 +77,7 @@ class StatusController extends Controller
                 'up', 'suspect' => 'ok', 'degraded' => 'degraded', 'down', 'recovering' => 'down', default => 'unknown',
             },
             'uptime_pct' => $known ? round(($known - $down) / $known * 100, 3) : null,
-            'days' => $days,
+            'buckets' => $buckets,
         ];
     }
 }
