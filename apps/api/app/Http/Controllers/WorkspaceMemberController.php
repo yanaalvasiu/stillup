@@ -73,7 +73,9 @@ class WorkspaceMemberController extends Controller
     /** Re-reads the target scoped to this workspace, locking all owner rows plus the target. */
     private function lockedMember(Workspace $workspace, WorkspaceMember $member): WorkspaceMember
     {
-        $workspace->members()->where('role', Role::Owner->value)->orWhere('id', $member->id)->lockForUpdate()->get();
+        $workspace->members()
+            ->where(fn ($q) => $q->where('role', Role::Owner->value)->orWhere('id', $member->id))
+            ->lockForUpdate()->get();
 
         return $workspace->members()->findOrFail($member->id);
     }

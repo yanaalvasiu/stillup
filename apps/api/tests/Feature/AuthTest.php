@@ -35,7 +35,7 @@ class AuthTest extends TestCase
 
     public function test_setup_validates_password(): void
     {
-        $this->postJson('/api/v1/setup', ['password' => 'short', 'password_confirmation' => 'short'] + $this->setup)
+        $this->spa()->postJson('/api/v1/setup', ['password' => 'short', 'password_confirmation' => 'short'] + $this->setup)
             ->assertUnprocessable()->assertJsonValidationErrors('password');
         $this->assertSame(0, User::count());
     }
@@ -52,6 +52,24 @@ class AuthTest extends TestCase
         $this->spa()->postJson('/api/v1/auth/logout')->assertNoContent();
         $this->app['auth']->forgetGuards(); // test app reuses one guard instance across requests
         $this->spa()->getJson('/api/v1/user')->assertUnauthorized();
+    }
+
+    public function test_setup_and_login_without_stateful_origin_fail_before_writing(): void
+    {
+        $this->postJson('/api/v1/setup', $this->setup)->assertStatus(400);
+        $this->assertSame(0, User::count());
+
+        User::factory()->create(['email' => 'a@example.com', 'password' => 'correct-horse-battery']);
+        $this->postJson('/api/v1/auth/login', ['email' => 'a@example.com', 'password' => 'correct-horse-battery'])->assertStatus(400);
+    }
+
+    public function test_logout_with_bearer_token_revokes_it(): void
+    {
+        $user = User::factory()->create();
+        $token = $user->createToken('t')->plainTextToken;
+
+        $this->withToken($token)->postJson('/api/v1/auth/logout')->assertNoContent();
+        $this->assertSame(0, $user->tokens()->count());
     }
 
     public function test_no_public_registration(): void

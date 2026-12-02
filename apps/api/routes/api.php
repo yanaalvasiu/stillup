@@ -10,8 +10,8 @@ Route::prefix('v1')->group(function () {
     Route::get('health/ready', [HealthController::class, 'ready']);
 
     Route::get('setup', [AuthController::class, 'setupStatus']);
-    Route::post('setup', [AuthController::class, 'setup'])->middleware('throttle:5,1');
-    Route::post('auth/login', [AuthController::class, 'login'])->middleware('throttle:5,1');
+    Route::post('setup', [AuthController::class, 'setup'])->middleware('throttle:5,1,setup');
+    Route::post('auth/login', [AuthController::class, 'login'])->middleware('throttle:5,1,login');
 
     Route::middleware('auth:sanctum')->group(function () {
         Route::post('auth/logout', [AuthController::class, 'logout']);
