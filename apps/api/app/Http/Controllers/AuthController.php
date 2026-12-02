@@ -10,6 +10,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Laravel\Sanctum\PersonalAccessToken;
@@ -60,9 +61,15 @@ class AuthController extends Controller
         $credentials = $request->validate(['email' => ['required', 'email'], 'password' => ['required', 'string']]);
         $credentials['email'] = Str::lower($credentials['email']);
 
+        // Per submitted email, whether or not it has an account, so a lockout reveals nothing. The route's IP throttle stays in front.
+        $key = 'login-fail:'.sha1($credentials['email']);
+        abort_if(RateLimiter::tooManyAttempts($key, 5), 429, 'Too many attempts. Try again later.', ['Retry-After' => RateLimiter::availableIn($key)]);
+
         if (! Auth::guard('web')->attempt($credentials)) {
+            RateLimiter::hit($key, 900);
             throw ValidationException::withMessages(['email' => [__('auth.failed')]]);
         }
+        RateLimiter::clear($key);
         $request->session()->regenerate();
 
         return response()->json(['data' => $request->user('web')->summary()]);

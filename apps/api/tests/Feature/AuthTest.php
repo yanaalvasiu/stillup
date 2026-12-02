@@ -93,4 +93,30 @@ class AuthTest extends TestCase
 
         $this->withToken($token)->getJson('/api/v1/user')->assertOk();
     }
+
+    public function test_failed_logins_lock_the_email_across_ips_and_identically_for_unknown_emails(): void
+    {
+        User::factory()->create(['email' => 'a@example.com', 'password' => 'correct-horse-battery']);
+        foreach (['a@example.com', 'ghost@example.com'] as $email) {
+            foreach (range(1, 5) as $n) {
+                $this->withServerVariables(['REMOTE_ADDR' => "10.0.{$n}.".strlen($email)])->spa()->postJson('/api/v1/auth/login', ['email' => $email, 'password' => 'bad'])->assertUnprocessable();
+            }
+            // Even the right password is refused while locked, from a fresh IP, and the answer is the same for both emails.
+            $res = $this->withServerVariables(['REMOTE_ADDR' => '10.9.9.9'])->spa()->postJson('/api/v1/auth/login', ['email' => strtoupper($email), 'password' => 'correct-horse-battery']);
+            $res->assertStatus(429);
+            $this->assertNotNull($res->headers->get('Retry-After'));
+        }
+    }
+
+    public function test_successful_login_clears_the_failure_count(): void
+    {
+        User::factory()->create(['email' => 'a@example.com', 'password' => 'correct-horse-battery']);
+        foreach (range(1, 4) as $n) {
+            $this->withServerVariables(['REMOTE_ADDR' => "10.1.{$n}.1"])->spa()->postJson('/api/v1/auth/login', ['email' => 'a@example.com', 'password' => 'bad'])->assertUnprocessable();
+        }
+        $this->withServerVariables(['REMOTE_ADDR' => '10.1.9.1'])->spa()->postJson('/api/v1/auth/login', ['email' => 'a@example.com', 'password' => 'correct-horse-battery'])->assertOk();
+        foreach (range(1, 4) as $n) {
+            $this->withServerVariables(['REMOTE_ADDR' => "10.2.{$n}.1"])->spa()->postJson('/api/v1/auth/login', ['email' => 'a@example.com', 'password' => 'bad'])->assertUnprocessable();
+        }
+    }
 }
