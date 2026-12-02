@@ -21,6 +21,7 @@ class ProbeQueue
             $runs = CheckRun::with('monitor')
                 ->where(fn ($q) => $q->where('status', 'queued')
                     ->orWhere(fn ($q) => $q->where('status', 'leased')->where('lease_expires_at', '<', $now)))
+                ->where('scheduled_at', '<=', $now) // retry runs are future-dated
                 ->where('deadline_at', '>', $now)
                 ->orderBy('scheduled_at')->limit($max)->lock('for update skip locked')->get();
 
@@ -62,13 +63,14 @@ class ProbeQueue
             if ($run->status !== 'leased' || $run->attempt !== $d['attempt'] || $run->lease_expires_at < $now) {
                 return 'conflict';
             }
-            MonitorCheck::create([
+            $check = MonitorCheck::create([
                 ...collect($d)->except('run_id')->all(),
                 'check_run_id' => $run->id,
                 'monitor_id' => $run->monitor_id,
                 'probe_id' => $probe->id,
             ]);
             $run->update(['status' => 'completed']);
+            app(Evaluator::class)->apply($run, $check, $now); // same transaction: lock order is run, then monitor
 
             return 'recorded';
         });

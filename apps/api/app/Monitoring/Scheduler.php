@@ -13,6 +13,12 @@ class Scheduler
     /** Extra seconds beyond a check's timeout for lease and delivery. */
     public const MARGIN = 15;
 
+    /** Room for one lease plus one re-lease after a lost one. */
+    public static function deadline(CarbonImmutable $from, int $timeoutMs): CarbonImmutable
+    {
+        return $from->addSeconds(2 * ($timeoutMs / 1000 + self::MARGIN));
+    }
+
     public function tick(?CarbonImmutable $now = null): void
     {
         $now ??= CarbonImmutable::now();
@@ -39,7 +45,7 @@ class Scheduler
                     'monitor_id' => $m->id,
                     'scheduled_at' => CarbonImmutable::createFromTimestampUTC($slot),
                     'revision' => $m->revision,
-                    'deadline_at' => $now->addSeconds(2 * ($m->timeout_ms / 1000 + self::MARGIN)),
+                    'deadline_at' => self::deadline($now, $m->timeout_ms),
                     'status' => 'queued',
                     'created_at' => $now,
                     'updated_at' => $now,
