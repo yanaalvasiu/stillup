@@ -4,6 +4,7 @@ import { api, ApiError } from './api'
 import LatencyChart from './LatencyChart'
 import StateBadge from './StateBadge'
 import { ago, describe, usePoll, useWorkspace, type Availability, type Check, type Monitor } from './monitors'
+import { STATUS_DOT, STATUS_LABEL, usePagedIncidents } from './incident'
 
 type Detail = Monitor & { availability_24h: Availability }
 type Window = { id: string; starts_at: string; ends_at: string; note: string | null }
@@ -24,6 +25,8 @@ export default function MonitorDetail() {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const base = `/workspaces/${wsId}/monitors/${id}`
+  const incidents = usePagedIncidents(wsId, '', id)
+  usePoll(incidents.load)
 
   const load = useCallback(async () => {
     if (!wsId) return
@@ -135,6 +138,26 @@ export default function MonitorDetail() {
 
       <h2 className="mt-8 text-sm font-medium text-neutral-500">Response time</h2>
       <div className="mt-2"><LatencyChart checks={checks} intervalSeconds={m.interval_seconds} /></div>
+
+      <h2 className="mt-8 text-sm font-medium text-neutral-500">Incidents</h2>
+      {incidents.error && <p role="alert" className="mt-2 text-sm text-red-700">{incidents.error}</p>}
+      {incidents.items?.length === 0 && <p className="mt-2 text-sm text-neutral-500">No incidents.</p>}
+      {incidents.items && incidents.items.length > 0 && (
+        <ul className="mt-2 divide-y divide-neutral-100 border-y border-neutral-100">
+          {incidents.items.slice(0, 10).map((i) => (
+            <li key={i.id}>
+              <Link to={`/incidents/${i.id}`} className="flex items-center gap-4 py-2 text-sm hover:bg-neutral-50">
+                <span className="inline-flex w-36 items-center gap-1.5">
+                  <span aria-hidden="true" className={`size-2 rounded-full ${STATUS_DOT[i.status]}`} />
+                  {STATUS_LABEL[i.status]}
+                </span>
+                <span className="capitalize text-neutral-500">{i.condition}</span>
+                <span className="ml-auto text-neutral-500">Started {ago(i.started_at)}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
 
       <h2 className="mt-8 text-sm font-medium text-neutral-500">Recent checks</h2>
       {checks.length === 0 ? (

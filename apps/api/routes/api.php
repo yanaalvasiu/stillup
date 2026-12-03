@@ -64,6 +64,7 @@ Route::prefix('v1')->group(function () {
 
         Route::scopeBindings()->prefix('workspaces/{workspace}/incidents')->group(function () {
             Route::get('/', [IncidentController::class, 'index']);
+            Route::get('{incident}', [IncidentController::class, 'show']);
             Route::post('{incident}/acknowledge', [IncidentController::class, 'acknowledge']);
             Route::post('{incident}/resolve', [IncidentController::class, 'resolve']);
         });

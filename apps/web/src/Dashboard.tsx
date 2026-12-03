@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { api } from './api'
 import StateBadge from './StateBadge'
 import { ago, describe, usePoll, useWorkspace, type Monitor } from './monitors'
+import { STATUS_DOT, STATUS_LABEL, usePagedIncidents } from './incident'
 
 export const addLink = 'rounded-lg bg-neutral-900 px-4 py-2 text-sm font-medium text-white hover:bg-neutral-700'
 
@@ -23,6 +24,17 @@ export default function Dashboard() {
   }, [wsId])
   usePoll(load)
 
+  // Active = open or acknowledged. The API filters one status per request, so fetch both and merge.
+  const { items: openItems, load: loadOpen } = usePagedIncidents(wsId, 'open')
+  const { items: ackedItems, load: loadAcked } = usePagedIncidents(wsId, 'acknowledged')
+  const loadActive = useCallback(async () => {
+    await Promise.all([loadOpen(), loadAcked()])
+  }, [loadOpen, loadAcked])
+  usePoll(loadActive)
+  const active = [...(openItems ?? []), ...(ackedItems ?? [])]
+    .sort((a, b) => b.started_at.localeCompare(a.started_at))
+    .slice(0, 5)
+
   return (
     <>
       <div className="flex items-center gap-3">
@@ -30,6 +42,29 @@ export default function Dashboard() {
         {canEdit && monitors && monitors.length > 0 && <Link to="/monitors/new" className={`${addLink} ml-auto`}>Add monitor</Link>}
       </div>
       {error && <p role="alert" className="mt-3 text-sm text-red-700">{error}</p>}
+
+      {active.length > 0 && (
+        <section className="mt-6">
+          <div className="flex items-center gap-3">
+            <h2 className="text-sm font-medium text-neutral-500">Active incidents</h2>
+            <Link to="/incidents" className="ml-auto text-sm text-neutral-500 hover:text-neutral-900">All incidents</Link>
+          </div>
+          <ul className="mt-2 divide-y divide-neutral-100 border-y border-neutral-100">
+            {active.map((i) => (
+              <li key={i.id}>
+                <Link to={`/incidents/${i.id}`} className="flex items-center gap-4 py-2 text-sm hover:bg-neutral-50">
+                  <span className="inline-flex w-36 items-center gap-1.5">
+                    <span aria-hidden="true" className={`size-2 rounded-full ${STATUS_DOT[i.status]}`} />
+                    {STATUS_LABEL[i.status]}
+                  </span>
+                  <span className="capitalize text-neutral-500">{i.condition}</span>
+                  <span className="ml-auto text-neutral-500">Started {ago(i.started_at)}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {monitors?.length === 0 && (
         <div className="mt-6 rounded-xl border border-dashed border-neutral-300 px-6 py-14 text-center">
