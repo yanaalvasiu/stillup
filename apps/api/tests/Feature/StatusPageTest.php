@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\Role;
+use App\Models\MaintenanceWindow;
 use App\Models\Monitor;
 use App\Models\MonitorStateEvent;
 use App\Models\User;
@@ -184,5 +185,16 @@ class StatusPageTest extends TestCase
         $res = $this->getJson($this->url())->assertOk();
         $this->assertSame([['title' => 'Homepage outage', 'started_at' => '2026-03-08T12:00:00Z', 'resolved_at' => '2026-03-08T12:30:00Z']], $res->json('data.history'));
         $this->assertCount(1, $res->json('data.incidents'));
+    }
+
+    public function test_maintenance_shows_as_state_and_bucket_status(): void
+    {
+        $m = $this->monitor();
+        MaintenanceWindow::create(['monitor_id' => $m->id, 'starts_at' => $this->now->subDays(2)->startOfDay(), 'ends_at' => $this->now->addHour()]);
+
+        $c = $this->getJson($this->url())->assertOk()->json('data.components.0');
+        $this->assertSame('maintenance', $c['state']);
+        $this->assertSame('maintenance', $c['buckets'][array_key_last($c['buckets']) - 1]['status']);
+        $this->assertSame('unknown', $c['buckets'][0]['status']);
     }
 }

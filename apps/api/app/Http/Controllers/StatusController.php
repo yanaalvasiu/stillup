@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Incident;
+use App\Models\MaintenanceWindow;
 use App\Models\Monitor;
 use App\Models\Workspace;
 use App\Monitoring\Availability;
@@ -13,7 +14,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Public, so it is a whitelist: a component is only name, current state, uptime over the range and, per UTC hour or day, a status, uptime and downtime seconds;
+ * Public, so it is a whitelist: a component is only name, current state, uptime over the range and, per UTC hour or day, a status (ok, degraded, down, maintenance, unknown), uptime and downtime seconds;
  * an incident is only a title, a status and a start time; a past one a title and its start and end. Nothing else (URL, method, ids, errors, latency, actors,
  * comments) leaves this class.
  */
@@ -70,6 +71,8 @@ class StatusController extends Controller
         // the one before it may not have a row yet either.
         $known = $down = 0;
         $buckets = [];
+        $windows = MaintenanceWindow::where('monitor_id', $m->id)->where('starts_at', '<', $now)->where('ends_at', '>', $first)->get(['starts_at', 'ends_at']);
+        $inWindow = fn (CarbonImmutable $a, CarbonImmutable $z) => $windows->contains(fn ($w) => $w->starts_at < $z && $w->ends_at > $a);
         for ($b = $first; $b <= $current; $b = $step($b, 1)) {
             $r = $rows[$b->toIso8601ZuluString()] ?? null;
             $raw = $b == $current || ($hourly && $b == $step($current, -1) && ! $r);
@@ -77,15 +80,17 @@ class StatusController extends Controller
             [$k, $dt] = $raw ? [$t['known_seconds'], $t['downtime_seconds']] : [$r->known_seconds ?? 0, $r->downtime_seconds ?? 0];
             $known += $k;
             $down += $dt;
+            // A bucket with no known time that overlaps maintenance is maintenance, not missing data.
+            $status = $k === 0 ? ($inWindow($b, $step($b, 1)) ? 'maintenance' : 'unknown') : ($dt > 0 ? 'down' : 'ok');
             $buckets[] = [
-                'start' => $hourly ? $b->toIso8601ZuluString() : $b->toDateString(), 'status' => $k === 0 ? 'unknown' : ($dt > 0 ? 'down' : 'ok'),
+                'start' => $hourly ? $b->toIso8601ZuluString() : $b->toDateString(), 'status' => $status,
                 'uptime_pct' => $k ? round(($k - $dt) / $k * 100, 3) : null, 'downtime_seconds' => $dt,
             ];
         }
 
         return [
             'name' => $m->name,
-            'state' => match ($m->effectiveState($now)) {
+            'state' => $windows->contains(fn ($w) => $w->starts_at <= $now && $w->ends_at > $now) ? 'maintenance' : match ($m->effectiveState($now)) {
                 'up', 'suspect' => 'ok', 'degraded' => 'degraded', 'down', 'recovering' => 'down', default => 'unknown',
             },
             'uptime_pct' => $known ? round(($known - $down) / $known * 100, 3) : null,

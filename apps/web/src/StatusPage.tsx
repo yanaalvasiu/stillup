@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { api } from './api'
 
-export type Day = 'ok' | 'degraded' | 'down' | 'unknown'
+export type Day = 'ok' | 'degraded' | 'down' | 'maintenance' | 'unknown'
 type DayRow = { start: string; status: Day; uptime_pct: number | null; downtime_seconds: number }
 export type Component = { name: string; state: Day; uptime_pct: number | null; buckets: DayRow[] }
 export type Past = { title: string; started_at: string; resolved_at: string }
@@ -15,9 +15,9 @@ const ranges: { id: Range; text: string; long: string }[] = [
 ]
 export type Incident = { title: string; status: 'investigating' | 'acknowledged'; started_at: string }
 
-const label: Record<Day, string> = { ok: 'Operational', degraded: 'Degraded', down: 'Outage', unknown: 'No data' }
-const bar: Record<Day, string> = { ok: 'bg-ok', degraded: 'bg-warn', down: 'bg-bad', unknown: 'bg-neutral-200' }
-const text: Record<Day, string> = { ok: 'text-emerald-600', degraded: 'text-amber-600', down: 'text-red-500', unknown: 'text-neutral-400' }
+const label: Record<Day, string> = { ok: 'Operational', degraded: 'Degraded', down: 'Outage', maintenance: 'Maintenance', unknown: 'No data' }
+const bar: Record<Day, string> = { ok: 'bg-ok', degraded: 'bg-warn', down: 'bg-bad', maintenance: 'bg-sky-400', unknown: 'bg-neutral-200' }
+const text: Record<Day, string> = { ok: 'text-emerald-600', degraded: 'text-amber-600', down: 'text-red-500', maintenance: 'text-sky-600', unknown: 'text-neutral-400' }
 
 type Overall = { dot: string; headline: string; note: string }
 
@@ -25,10 +25,13 @@ function overall(list: Component[]): Overall {
   const n = list.length
   const bad = list.filter((c) => c.state === 'down').length
   const slow = list.filter((c) => c.state === 'degraded').length
+  const maint = list.filter((c) => c.state === 'maintenance').length
   if (n === 0) return { dot: 'bg-neutral-300', headline: 'Nothing published yet', note: 'Status shows here once monitors are published to this page.' }
+  if (maint === n) return { dot: 'bg-sky-400', headline: 'Under maintenance', note: `All ${n} service${n === 1 ? ' is' : 's are'} under planned maintenance.` }
   if (bad === n) return { dot: 'bg-bad', headline: 'Major outage', note: `All ${n} service${n === 1 ? ' is' : 's are'} down.` }
   if (bad > 0) return { dot: 'bg-bad', headline: 'Partial system outage', note: `${bad + slow} of ${n} services are affected.` }
   if (slow > 0) return { dot: 'bg-warn', headline: 'Degraded performance', note: `${slow} of ${n} service${n === 1 ? ' is' : 's are'} affected.` }
+  if (maint > 0) return { dot: 'bg-sky-400', headline: 'Planned maintenance', note: `${maint} of ${n} service${n === 1 ? ' is' : 's are'} under maintenance.` }
   if (list.every((c) => c.state === 'unknown')) return { dot: 'bg-neutral-300', headline: 'Status unknown', note: 'No recent data.' }
   return { dot: 'bg-ok', headline: 'All systems operational', note: `All ${n} service${n === 1 ? ' is' : 's are'} running normally.` }
 }
@@ -75,7 +78,7 @@ function Strip({ name, days, range }: { name: string; days: DayRow[]; range: Ran
         >
           <div className="font-medium text-neutral-900">{dayLabel(d.start)}</div>
           {d.uptime_pct === null ? (
-            <div className="text-neutral-500">No data</div>
+            <div className="text-neutral-500">{d.status === 'maintenance' ? 'Maintenance' : 'No data'}</div>
           ) : (
             <>
               <div className="text-neutral-500">{d.uptime_pct.toFixed(2)}% uptime</div>
@@ -164,7 +167,7 @@ export default function StatusPage() {
               ))}
             </ul>
             <ul className="mt-4 flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs text-neutral-500" aria-label="Legend">
-              {(['ok', 'degraded', 'down', 'unknown'] as const).map((s) => (
+              {(['ok', 'degraded', 'down', 'maintenance', 'unknown'] as const).map((s) => (
                 <li key={s} className="flex items-center gap-1.5">
                   <span className={`size-1.5 rounded-full ${bar[s]}`} aria-hidden="true" />
                   {label[s]}

@@ -4,6 +4,7 @@ namespace App\Monitoring;
 
 use App\Models\CheckRun;
 use App\Models\Incident;
+use App\Models\MaintenanceWindow;
 use App\Models\IncidentEvent;
 use App\Models\Monitor;
 use App\Models\MonitorCheck;
@@ -33,6 +34,10 @@ class Evaluator
             return;
         }
         $at = $check->clamped_at;
+        // A failure during a maintenance window is expected: no suspicion, no incident, no state change. Passing checks still count.
+        if ($check->outcome === 'down' && MaintenanceWindow::where('monitor_id', $m->id)->where('starts_at', '<=', $at)->where('ends_at', '>', $at)->exists()) {
+            return;
+        }
         $m->last_scheduled_at = $run->scheduled_at;
         $m->last_observed_at = $at;
 

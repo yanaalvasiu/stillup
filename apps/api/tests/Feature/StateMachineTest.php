@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\CheckRun;
 use App\Models\Incident;
 use App\Models\IncidentEvent;
+use App\Models\MaintenanceWindow;
 use App\Models\Monitor;
 use App\Models\MonitorCheck;
 use App\Models\MonitorStateEvent;
@@ -304,5 +305,16 @@ class StateMachineTest extends TestCase
         }
         $this->assertSame(2, Incident::count());
         $this->assertSame('open', Incident::where('id', '<>', $first->id)->sole()->status);
+    }
+
+    public function test_failures_during_maintenance_open_no_incident(): void
+    {
+        MaintenanceWindow::create(['monitor_id' => $this->m->id, 'starts_at' => $this->t0->subMinute(), 'ends_at' => $this->t0->addMinutes(10)]);
+        $this->feed('DDDD'); // slots 0..180s, all inside the window
+        $this->assertSame('pending', $this->state());
+        $this->assertSame(0, Incident::count());
+
+        $this->report('D', 20 * 60); // after the window: counts again
+        $this->assertSame('suspect', $this->state());
     }
 }
