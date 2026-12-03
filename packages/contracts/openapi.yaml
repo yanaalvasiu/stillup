@@ -653,6 +653,66 @@ paths:
               example: { data: { range: 90d, components: [{ name: Homepage, state: ok, uptime_pct: 99.95, buckets: [{ start: '2026-01-01', status: ok, uptime_pct: 100.0, downtime_seconds: 0 }] }], incidents: [{ title: Homepage outage, status: investigating, started_at: '2026-01-01T00:00:00Z' }], history: [{ title: Homepage outage, started_at: '2025-12-20T10:00:00Z', resolved_at: '2025-12-20T10:30:00Z' }] } }
         '404': { $ref: '#/components/responses/NotFound' }
         '429': { $ref: '#/components/responses/TooMany' }
+  /status/{workspace}/subscribers:
+    parameters:
+      - { name: workspace, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [Status]
+      summary: Subscribe an email to outage updates
+      description: Auth none (public), rate limited to 5 per minute. Double opt-in. Sends a confirmation email unless the address is already confirmed, and always answers the same 202, so it never reveals whether an address is subscribed. Nothing is sent to the address until it is confirmed. 404 when the workspace has nothing published.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example: { email: ann@example.com }
+      responses:
+        '202':
+          description: Check your email.
+          content:
+            application/json:
+              example: { data: { status: check your email } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Validation' }
+        '429': { $ref: '#/components/responses/TooMany' }
+  /status-subscriptions/confirm:
+    post:
+      tags: [Status]
+      summary: Confirm a subscription
+      description: Auth none, rate limited to 10 per minute. The `token` comes from the confirmation email link and works only for confirming. Repeats succeed. Confirmed subscribers get an email when a published monitor's outage opens and when it resolves (title only, with an unsubscribe link).
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example: { token: 01JSUB.9f2c }
+      responses:
+        '200':
+          description: Subscribed.
+          content:
+            application/json:
+              example: { data: { subscribed: true } }
+        '422': { $ref: '#/components/responses/Validation' }
+        '429': { $ref: '#/components/responses/TooMany' }
+  /status-subscriptions/unsubscribe:
+    post:
+      tags: [Status]
+      summary: Unsubscribe
+      description: Auth none, rate limited to 10 per minute. The `token` comes from the link in every outage email and works only for unsubscribing. It deletes the address; a token for a deleted subscriber is 422.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example: { token: 01JSUB.4a1b }
+      responses:
+        '200':
+          description: Unsubscribed.
+          content:
+            application/json:
+              example: { data: { subscribed: false } }
+        '422': { $ref: '#/components/responses/Validation' }
+        '429': { $ref: '#/components/responses/TooMany' }
   /probes/jobs:
     get:
       tags: [Probes]

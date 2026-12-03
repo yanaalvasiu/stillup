@@ -14,6 +14,7 @@ import ResetPassword from './ResetPassword'
 import Setup from './Setup'
 import Shell from './Shell'
 import Team from './Team'
+import StatusSubscription from './StatusSubscription'
 import StatusPage from './StatusPage'
 
 createRoot(document.getElementById('root')!).render(
@@ -22,6 +23,7 @@ createRoot(document.getElementById('root')!).render(
       <AuthProvider>
         <Routes>
           <Route path="/status/:workspace" element={<StatusPage />} />
+          <Route path="/status-subscription" element={<StatusSubscription />} />
           <Route path="/setup" element={<Setup />} />
           <Route path="/login" element={<Login />} />
           <Route path="/create-account" element={<CreateAccount />} />

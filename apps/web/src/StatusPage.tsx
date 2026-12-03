@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
-import { api } from './api'
+import { api, ApiError } from './api'
 
 export type Day = 'ok' | 'degraded' | 'down' | 'maintenance' | 'unknown'
 type DayRow = { start: string; status: Day; uptime_pct: number | null; downtime_seconds: number; latency_ms?: number | null }
@@ -54,6 +54,31 @@ function duration(s: number) {
 }
 
 /** One strip of day bars. Hover (or touch) a bar for that day's uptime and downtime. */
+function Subscribe({ workspace }: { workspace: string }) {
+  const [msg, setMsg] = useState('')
+  const [busy, setBusy] = useState(false)
+  async function submit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    const email = String(new FormData(e.currentTarget).get('email'))
+    setBusy(true)
+    try {
+      await api(`/status/${encodeURIComponent(workspace)}/subscribers`, 'POST', { email })
+      setMsg('Check your email to confirm.')
+    } catch (err) {
+      setMsg(err instanceof ApiError && err.status === 429 ? 'Too many tries. Wait a minute.' : err instanceof ApiError && err.status === 422 ? 'Enter a valid email.' : 'Could not subscribe.')
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <form onSubmit={submit} className="mt-8 flex flex-wrap items-center gap-2 text-sm">
+      <input name="email" type="email" required placeholder="Email me about outages" aria-label="Email" className="min-w-0 flex-1 border-0 border-b border-neutral-500 bg-transparent px-0 py-2 placeholder:text-neutral-500 focus:border-neutral-900 focus:outline-none" />
+      <button disabled={busy} className="text-neutral-900 underline underline-offset-2 disabled:opacity-50">Subscribe</button>
+      {msg && <p role="status" className="w-full text-xs text-neutral-500">{msg}</p>}
+    </form>
+  )
+}
+
 function Strip({ name, days, range }: { name: string; days: DayRow[]; range: Range }) {
   const [i, setI] = useState<number | null>(null)
   const d = i === null ? null : days[i]
@@ -210,6 +235,8 @@ export default function StatusPage() {
             </ul>
           </section>
         )}
+
+        {workspace && data && data.components.length > 0 && <Subscribe workspace={workspace} />}
 
         <footer className="mt-8 border-t border-[#E5E7EB] pt-4 text-center text-xs text-neutral-500">
           Powered by <span className="font-semibold text-neutral-700">stillup</span>

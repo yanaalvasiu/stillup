@@ -8,6 +8,7 @@ use App\Http\Controllers\MaintenanceWindowController;
 use App\Http\Controllers\MonitorController;
 use App\Http\Controllers\ProbeController;
 use App\Http\Controllers\StatusController;
+use App\Http\Controllers\StatusSubscriptionController;
 use App\Http\Controllers\WorkspaceMemberController;
 use App\Http\Middleware\AuthenticateProbe;
 use Illuminate\Support\Facades\Route;
@@ -24,6 +25,9 @@ Route::prefix('v1')->group(function () {
     Route::post('auth/login', [AuthController::class, 'login'])->middleware('throttle:5,1,login');
 
     Route::get('status/{workspace}', [StatusController::class, 'show'])->middleware('throttle:60,1,status');
+    Route::post('status/{workspace}/subscribers', [StatusSubscriptionController::class, 'store'])->middleware('throttle:5,1,subscribe');
+    Route::post('status-subscriptions/confirm', [StatusSubscriptionController::class, 'confirm'])->middleware('throttle:10,1,subscribe-confirm');
+    Route::post('status-subscriptions/unsubscribe', [StatusSubscriptionController::class, 'unsubscribe'])->middleware('throttle:10,1,subscribe-confirm');
 
     Route::middleware(AuthenticateProbe::class)->prefix('probes')->group(function () {
         Route::get('jobs', [ProbeController::class, 'jobs']);

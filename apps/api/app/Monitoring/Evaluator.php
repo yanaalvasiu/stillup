@@ -107,6 +107,7 @@ class Evaluator
         if (! Incident::where('monitor_id', $m->id)->where('condition', 'down')->where('status', '<>', 'resolved')->exists()) {
             $incident = Incident::create(['workspace_id' => $m->workspace_id, 'monitor_id' => $m->id, 'started_at' => $started]);
             IncidentEvent::create(['incident_id' => $incident->id, 'transition' => 'opened', 'occurred_at' => $started]);
+            StatusNotifier::incident($incident, false);
         }
         $this->move($m, 'down', $started, 'failure threshold reached', $run);
     }
@@ -118,6 +119,7 @@ class Evaluator
         $incident?->update(['status' => 'resolved', 'resolved_at' => $effective]);
         if ($incident) {
             IncidentEvent::create(['incident_id' => $incident->id, 'transition' => 'resolved', 'occurred_at' => $effective]);
+            StatusNotifier::incident($incident, true);
         }
         $this->move($m, 'up', $effective, 'recovery threshold reached', $run);
     }
