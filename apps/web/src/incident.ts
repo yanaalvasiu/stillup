@@ -77,3 +77,27 @@ export function usePagedIncidents(wsId: string | undefined, status: IncidentStat
   const current = page?.key === key ? page.page : null
   return { items: current?.data ?? null, meta: current?.meta ?? null, error, load }
 }
+
+export const STATUS_PILL: Record<IncidentStatus, string> = {
+  open: 'bg-red-50 text-red-700 border-red-200',
+  acknowledged: 'bg-amber-50 text-amber-800 border-amber-200',
+  resolved: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+}
+
+/** Plain-language next step for each status. */
+export const STATUS_HINT: Record<IncidentStatus, string> = {
+  open: 'Nobody has picked this up yet. Acknowledge it to tell your team you are on it.',
+  acknowledged: 'Someone is working on it. Resolve it once the monitor is healthy again.',
+  resolved: 'This incident is closed.',
+}
+
+/** "12m", "3h 5m", "2d 4h" between two ISO times (now when `end` is null). */
+export function lasted(start: string, end: string | null) {
+  const s = Math.max(0, Math.round(((end ? Date.parse(end) : Date.now()) - Date.parse(start)) / 1000))
+  if (s < 60) return `${s}s`
+  const m = Math.floor(s / 60)
+  if (m < 60) return `${m}m`
+  const h = Math.floor(m / 60)
+  if (h < 24) return `${h}h ${m % 60}m`
+  return `${Math.floor(h / 24)}d ${h % 24}h`
+}

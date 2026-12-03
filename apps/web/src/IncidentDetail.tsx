@@ -4,7 +4,7 @@ import { api, ApiError } from './api'
 import { ago, describe, usePoll, useChannelCount, useWorkspace, type Monitor } from './monitors'
 import StateBadge from './StateBadge'
 import { ErrorNote, Loading, btn, btnPrimary, inputClass } from './ui'
-import { STATUS_DOT, STATUS_LABEL, TRANSITION_LABEL, actorName, resolveNeedsConfirm, type IncidentDetail as Detail } from './incident'
+import { STATUS_HINT, STATUS_LABEL, STATUS_PILL, lasted, TRANSITION_LABEL, actorName, resolveNeedsConfirm, type IncidentDetail as Detail } from './incident'
 
 export default function IncidentDetail() {
   const { id } = useParams()
@@ -54,20 +54,33 @@ export default function IncidentDetail() {
   return (
     <>
       <Link to="/incidents" className="text-sm text-neutral-500 hover:text-neutral-900">← Incidents</Link>
-      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+      <div className="mt-3 flex flex-wrap items-center gap-3">
+        <span className={`rounded-full border px-2.5 py-0.5 text-sm font-medium ${STATUS_PILL[incident.status]}`}>{STATUS_LABEL[incident.status]}</span>
         <h1 className="text-xl font-semibold tracking-tight">
           <Link to={`/monitors/${incident.monitor_id}`} className="hover:underline">{monitor?.name ?? 'Unknown monitor'}</Link>
+          <span className="font-normal text-neutral-500"> · <span className="capitalize">{incident.condition}</span></span>
         </h1>
-        {monitor && <StateBadge state={monitor.state} lastOutcome={monitor.last_check?.outcome} />}
       </div>
-      <p className="mt-1 flex items-center gap-1.5 text-sm text-neutral-600">
-        <span aria-hidden="true" className={`size-2 rounded-full ${STATUS_DOT[incident.status]}`} />
-        Incident {STATUS_LABEL[incident.status].toLowerCase()} · <span className="capitalize">{incident.condition}</span> · {incident.severity} · started {ago(incident.started_at)}
+      <p className="mt-2 text-sm text-neutral-600">
+        {incident.resolved_at ? `Lasted ${lasted(incident.started_at, incident.resolved_at)}, resolved ${ago(incident.resolved_at)}.` : `Started ${ago(incident.started_at)} and still going (${lasted(incident.started_at, null)}).`}
+        {' '}Severity: {incident.severity}.
       </p>
+      <ol aria-label="Progress" className="mt-4 flex items-center gap-2 text-xs">
+        {(['open', 'acknowledged', 'resolved'] as const).map((st, n) => {
+          const rank = { open: 0, acknowledged: 1, resolved: 2 }[incident.status]
+          return (
+            <li key={st} className="flex items-center gap-2" aria-current={st === incident.status ? 'step' : undefined}>
+              {n > 0 && <span aria-hidden="true" className="h-px w-6 bg-neutral-300 sm:w-10" />}
+              <span className={`rounded-full px-2.5 py-1 ${n <= rank ? 'bg-neutral-900 text-white' : 'border border-line text-neutral-500'}`}>{st === 'open' ? 'Opened' : STATUS_LABEL[st]}</span>
+            </li>
+          )
+        })}
+      </ol>
       {loadError && <div className="mt-3"><ErrorNote>{loadError}</ErrorNote></div>}
 
       {monitor && (
         <section className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-xl border border-line px-4 py-3 text-sm">
+          <StateBadge state={monitor.state} lastOutcome={monitor.last_check?.outcome} />
           <span className="min-w-0 break-all text-neutral-600">{monitor.method} {monitor.url}</span>
           {monitor.last_check && <span className="text-neutral-600">Last check: {describe(monitor.last_check)} · {ago(monitor.last_check.observed_at)}</span>}
           <span className="ml-auto flex flex-wrap gap-x-4">
@@ -79,7 +92,8 @@ export default function IncidentDetail() {
 
       {canEdit && incident.status !== 'resolved' && (
         <section className="mt-6 rounded-xl border border-line p-4">
-          <label className="block text-sm font-medium" htmlFor="incident-comment">Comment (optional)</label>
+          <p className="text-sm text-neutral-600">{STATUS_HINT[incident.status]}</p>
+          <label className="mt-3 block text-sm font-medium" htmlFor="incident-comment">Add a note to the timeline (optional)</label>
           <textarea
             id="incident-comment"
             value={comment}
