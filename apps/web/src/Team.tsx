@@ -56,8 +56,9 @@ export default function Team() {
       {error && <p role="alert" className="mt-3 text-sm text-red-700">{error}</p>}
       {sent && <p role="status" className="mt-3 text-sm text-neutral-600">{sent}</p>}
 
+      <p className="mt-1 text-sm text-neutral-500">Owners and admins manage people and alerts, editors manage monitors, viewers read.</p>
       {canManage && (
-        <form onSubmit={invite} className="mt-6 flex flex-wrap items-end gap-3">
+        <form onSubmit={invite} className="mt-6 flex flex-wrap items-end gap-3 rounded-xl border border-line p-4">
           <label className="min-w-60 flex-1 text-sm font-medium text-neutral-800">
             <span className="mb-1.5 block">Invite by email</span>
             <input name="email" type="email" required className={inputClass} />
@@ -72,13 +73,16 @@ export default function Team() {
         </form>
       )}
 
-      <h2 className="mt-8 text-sm font-medium text-neutral-500">Members</h2>
-      <ul className="mt-2 divide-y divide-neutral-100 text-sm">
+      <h2 className="mt-8 text-sm font-medium text-neutral-500">Members <span className="tabular-nums">· {members.length}</span></h2>
+      <ul className="mt-2 divide-y divide-line rounded-xl border border-line text-sm">
         {members.map((m) => (
-          <li key={m.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5">
-            <span className="font-medium">{m.user.name}</span>
-            <span className="min-w-0 break-all text-neutral-500">{m.user.email}</span>
-            <span className="ml-auto">
+          <li key={m.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
+            <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-neutral-100 text-sm font-medium uppercase text-neutral-600">{m.user.name.charAt(0)}</span>
+            <span className="min-w-0 flex-1 basis-48">
+              <span className="block truncate font-medium">{m.user.name}{m.user.id === me && <span className="ml-2 text-xs font-normal text-neutral-500">you</span>}</span>
+              <span className="block truncate text-neutral-500">{m.user.email}</span>
+            </span>
+            <span>
               {canManage ? (
                 <select value={m.role} aria-label={`Role for ${m.user.email}`} onChange={(e) => {
                     if (m.user.id === me && !confirm('Change your own role? You may lose access to manage the team.')) return
@@ -96,12 +100,12 @@ export default function Team() {
       {canManage && invites.length > 0 && (
         <>
           <h2 className="mt-8 text-sm font-medium text-neutral-500">Pending invitations</h2>
-          <ul className="mt-2 divide-y divide-neutral-100 text-sm">
+          <ul className="mt-2 divide-y divide-line rounded-xl border border-line text-sm">
             {invites.map((i) => (
-              <li key={i.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5">
-                <span>{i.email}</span>
-                <span className="text-neutral-500">{i.role}</span>
-                <span className="ml-auto text-neutral-500">expires {new Date(i.expires_at).toLocaleDateString()}</span>
+              <li key={i.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
+                <span className="min-w-0 flex-1 basis-48 truncate font-medium">{i.email}</span>
+                <span className="rounded-full border border-line px-2 py-0.5 text-xs text-neutral-600">{i.role}</span>
+                <span className="text-neutral-500">expires {new Date(i.expires_at).toLocaleDateString()}</span>
                 <button onClick={() => void run(() => api(`/workspaces/${ws.id}/invitations/${i.id}`, 'DELETE'))} className={`${btn} hover:text-red-700`}>Revoke</button>
               </li>
             ))}

@@ -9,7 +9,7 @@ import { Splash } from './ui'
 
 type Item = { to: string; label: string; icon: LucideIcon; end?: boolean; external?: boolean; badge?: number }
 
-const TITLES: [string, string][] = [['/incidents', 'Incidents'], ['/alerts', 'Alert channels'], ['/team', 'Team'], ['/monitors', 'Monitor']]
+const TITLES: [string, string][] = [['/incidents', 'Incidents'], ['/alerts', 'Alert channels'], ['/team', 'Team'], ['/monitors/new', 'Add monitor'], ['/monitors', 'Monitor']]
 
 function SidebarBody({ workspaceId, workspaceName, email, openIncidents, onNavigate, onClose, onSignOut }: {
   workspaceId: string

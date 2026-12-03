@@ -98,17 +98,19 @@ export default function IncidentDetail() {
         </section>
       )}
 
-      <h2 className="mt-8 text-sm font-medium text-neutral-500">Timeline</h2>
-      <ol className="mt-3 space-y-4 border-l border-neutral-200 pl-5">
+      <section className="mt-6 rounded-xl border border-line p-4">
+      <h2 className="text-sm font-medium text-neutral-500">Timeline</h2>
+      <ol className="ml-1 mt-4 space-y-5 border-l border-neutral-200 pl-5">
         {incident.events.map((e, n) => (
           <li key={n} className="relative">
-            <span aria-hidden="true" className="absolute -left-[25px] top-1.5 size-2 rounded-full bg-neutral-400" />
+            <span aria-hidden="true" className={`absolute -left-[26px] top-1.5 size-2.5 rounded-full ${e.transition === 'resolved' ? 'bg-ok' : e.transition === 'acknowledged' ? 'bg-warn' : 'bg-bad'}`} />
             <p className="text-sm font-medium">{TRANSITION_LABEL[e.transition]} <span className="font-normal text-neutral-500">by {actorName(e)}</span></p>
             <p className="text-xs text-neutral-500">{new Date(e.occurred_at).toLocaleString()}</p>
             {e.comment && <p className="mt-1 whitespace-pre-line text-sm text-neutral-700">{e.comment}</p>}
           </li>
         ))}
       </ol>
+      </section>
     </>
   )
 }

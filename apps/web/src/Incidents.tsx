@@ -37,7 +37,7 @@ export default function Incidents() {
   return (
     <>
       <PageHeader title="Incidents" />
-      <div role="group" aria-label="Filter by status" className="mt-4 flex flex-wrap gap-2">
+      <div role="group" aria-label="Filter by status" className="mt-4 inline-flex max-w-full overflow-x-auto rounded-lg border border-line p-0.5">
         {FILTERS.map((f) => (
           <button
             key={f.label}
@@ -46,7 +46,7 @@ export default function Incidents() {
               setFilter(f.value)
               setCursor(null)
             }}
-            className={filter === f.value ? 'rounded-lg border border-neutral-900 bg-neutral-900 px-3 py-1.5 text-sm font-medium text-white' : btn}
+            className={`shrink-0 rounded-md px-3 py-1.5 text-sm font-medium ${filter === f.value ? 'bg-neutral-900 text-white' : 'text-neutral-600 hover:text-neutral-900'}`}
           >
             {f.label}
           </button>
@@ -70,7 +70,7 @@ export default function Incidents() {
               <Link to={`/incidents/${i.id}`} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 hover:bg-neutral-50">
                 <span className="min-w-0 flex-1 basis-56">
                   <span className="block truncate font-medium">{names[i.monitor_id] ?? 'Unknown monitor'}</span>
-                  <span className="block text-sm capitalize text-neutral-500">{i.condition}</span>
+                  <span className="block text-sm text-neutral-500"><span className="capitalize">{i.condition}</span> · {i.severity}</span>
                 </span>
                 <span className="inline-flex w-36 items-center gap-1.5 text-sm">
                   <span aria-hidden="true" className={`size-2 rounded-full ${STATUS_DOT[i.status]}`} />
