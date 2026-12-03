@@ -32,6 +32,7 @@ export default function Shell() {
           </Link>
           <span className="text-neutral-500">{user.workspaces[0]?.name}</span>
           <nav className="ml-auto flex items-center gap-4">
+            <Link to="/incidents" className="text-neutral-600 hover:text-neutral-900">Incidents</Link>
             <Link to="/team" className="text-neutral-600 hover:text-neutral-900">Team</Link>
             <Link to={`/status/${user.workspaces[0]?.id}`} className="text-neutral-600 hover:text-neutral-900">Status page</Link>
             <span className="text-neutral-500">{user.email}</span>

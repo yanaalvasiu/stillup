@@ -3,6 +3,8 @@ import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { AuthProvider } from './auth'
 import Dashboard from './Dashboard'
+import IncidentDetail from './IncidentDetail'
+import Incidents from './Incidents'
 import MonitorDetail from './MonitorDetail'
 import MonitorForm from './MonitorForm'
 import './index.css'
@@ -35,6 +37,8 @@ createRoot(document.getElementById('root')!).render(
             <Route path="monitors/new" element={<MonitorForm />} />
             <Route path="monitors/:id" element={<MonitorDetail />} />
             <Route path="monitors/:id/edit" element={<MonitorForm />} />
+            <Route path="incidents" element={<Incidents />} />
+            <Route path="incidents/:id" element={<IncidentDetail />} />
             <Route path="team" element={<Team />} />
           </Route>
         </Routes>

@@ -566,6 +566,23 @@ paths:
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/Validation' }
+  /workspaces/{workspace}/incidents/{incident}:
+    parameters:
+      - { name: workspace, in: path, required: true, schema: { type: string } }
+      - { name: incident, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [Incidents]
+      summary: Get an incident with its timeline
+      description: Auth required. Any member role. `events` is every transition in the order it happened. `actor` is null for automatic transitions (`opened`, and `resolved` by the monitor). `comment` is null unless one was given. A missing incident, or one in another workspace, is 404.
+      security: [{ session: [] }, { bearer: [] }]
+      responses:
+        '200':
+          description: The incident and its timeline.
+          content:
+            application/json:
+              example: { data: { id: 01JINC, monitor_id: 01JMON, condition: down, status: acknowledged, severity: major, started_at: '2026-01-01T00:00:00Z', acknowledged_at: '2026-01-01T00:05:00Z', acknowledged_by: 01JUSR, resolved_at: null, events: [{ transition: opened, comment: null, occurred_at: '2026-01-01T00:00:00Z', actor: null }, { transition: acknowledged, comment: Looking into it., occurred_at: '2026-01-01T00:05:00Z', actor: { id: 01JUSR, name: Ana } }] } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /workspaces/{workspace}/incidents/{incident}/acknowledge:
     parameters:
       - { name: workspace, in: path, required: true, schema: { type: string } }

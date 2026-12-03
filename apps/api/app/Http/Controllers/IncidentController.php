@@ -38,6 +38,22 @@ class IncidentController extends Controller
         ]);
     }
 
+    /** Any member may read. The timeline is every event in the order it happened; `actor` is null for automatic transitions. */
+    public function show(Request $request, Workspace $workspace, Incident $incident): JsonResponse
+    {
+        $this->actor($request, $workspace);
+        $incident->load(['events' => fn ($q) => $q->orderBy('occurred_at')->orderBy('id'), 'events.actor:id,name']);
+
+        return response()->json(['data' => $this->present($incident) + [
+            'events' => $incident->events->map(fn (IncidentEvent $e) => [
+                'transition' => $e->transition,
+                'comment' => $e->comment,
+                'occurred_at' => $e->occurred_at,
+                'actor' => $e->actor ? ['id' => $e->actor->id, 'name' => $e->actor->name] : null,
+            ])->all(),
+        ]]);
+    }
+
     public function acknowledge(Request $request, Workspace $workspace, Incident $incident): JsonResponse
     {
         return $this->transition($request, $workspace, $incident, 'acknowledged');

@@ -86,6 +86,33 @@ class IncidentTest extends TestCase
         $this->assertSame('open', $i->fresh()->status);
     }
 
+    public function test_show_returns_timeline_in_order_with_actors(): void
+    {
+        $i = $this->incident($this->m);
+        IncidentEvent::create(['incident_id' => $i->id, 'transition' => 'opened', 'occurred_at' => $this->t0]);
+        $u = $this->as(Role::Editor);
+        $this->actingAs($u)->postJson($this->url("/$i->id/acknowledge"), ['comment' => 'looking'])->assertOk();
+
+        $v = $this->as(Role::Viewer);
+        $res = $this->actingAs($v)->getJson($this->url("/$i->id"))->assertOk()
+            ->assertJsonPath('data.status', 'acknowledged')
+            ->assertJsonPath('data.events.0.transition', 'opened')
+            ->assertJsonPath('data.events.0.actor', null)
+            ->assertJsonPath('data.events.1.transition', 'acknowledged')
+            ->assertJsonPath('data.events.1.comment', 'looking')
+            ->assertJsonPath('data.events.1.actor.id', $u->id);
+        $this->assertCount(2, $res->json('data.events'));
+    }
+
+    public function test_show_hides_non_members_and_other_workspaces(): void
+    {
+        $i = $this->incident($this->m);
+        $this->actingAs(User::factory()->create())->getJson($this->url("/$i->id"))->assertNotFound();
+
+        $other = Workspace::create(['name' => 'Other']);
+        $this->actingAs($this->as(Role::Owner, $other))->getJson($this->url("/$i->id", $other))->assertNotFound();
+    }
+
     public function test_viewers_can_read_but_not_change(): void
     {
         $i = $this->incident($this->m);
