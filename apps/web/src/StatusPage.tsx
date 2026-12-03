@@ -239,6 +239,7 @@ export default function StatusPage() {
         {workspace && data && data.components.length > 0 && <Subscribe workspace={workspace} />}
 
         <footer className="mt-8 border-t border-[#E5E7EB] pt-4 text-center text-xs text-neutral-500">
+          {workspace && <a href={`/api/v1/status/${encodeURIComponent(workspace)}/feed`} className="mb-1 block underline underline-offset-2">Atom feed</a>}
           Powered by <span className="font-semibold text-neutral-700">stillup</span>
           <p className="mt-1 text-neutral-400">Days with no data are never counted as uptime.</p>
         </footer>

@@ -25,6 +25,7 @@ Route::prefix('v1')->group(function () {
     Route::post('auth/login', [AuthController::class, 'login'])->middleware('throttle:5,1,login');
 
     Route::get('status/{workspace}', [StatusController::class, 'show'])->middleware('throttle:60,1,status');
+    Route::get('status/{workspace}/feed', [StatusController::class, 'feed'])->middleware('throttle:60,1,status');
     Route::post('status/{workspace}/subscribers', [StatusSubscriptionController::class, 'store'])->middleware('throttle:5,1,subscribe');
     Route::post('status-subscriptions/confirm', [StatusSubscriptionController::class, 'confirm'])->middleware('throttle:10,1,subscribe-confirm');
     Route::post('status-subscriptions/unsubscribe', [StatusSubscriptionController::class, 'unsubscribe'])->middleware('throttle:10,1,subscribe-confirm');
