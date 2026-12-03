@@ -4,7 +4,7 @@ import { api } from './api'
 import StateBadge from './StateBadge'
 import { ago, describe, usePoll, useChannelCount, useWorkspace, type Monitor, type State } from './monitors'
 import { EmptyState, ErrorNote, Loading, PageHeader, SectionTitle, btnPrimary } from './ui'
-import { Check } from 'lucide-react'
+import { Check, ChevronRight } from 'lucide-react'
 import { STATUS_DOT, STATUS_LABEL, usePagedIncidents } from './incident'
 
 export const addLink = btnPrimary
@@ -37,6 +37,42 @@ function Stat({ label, value, tone }: { label: string; value: string; tone?: str
       <p className="text-xs font-medium text-neutral-500">{label}</p>
       <p className={`mt-1 text-xl font-semibold tracking-tight tabular-nums ${tone ?? ''}`}>{value}</p>
     </div>
+  )
+}
+
+function Row({ m, incident }: { m: Monitor; incident?: { id: string } }) {
+  const [open, setOpen] = useState(false)
+  const lc = m.last_check
+  return (
+    <li>
+      <div className="flex items-center gap-2 px-2 py-1.5 hover:bg-neutral-50 sm:px-3">
+        <button
+          type="button"
+          onClick={() => setOpen(!open)}
+          aria-expanded={open}
+          aria-label={`${open ? 'Collapse' : 'Expand'} ${m.name}`}
+          className="grid size-8 shrink-0 place-items-center rounded-md text-neutral-500 hover:bg-neutral-100"
+        >
+          <ChevronRight className={`size-4 transition-transform ${open ? 'rotate-90' : ''}`} />
+        </button>
+        <Link to={`/monitors/${m.id}`} className="min-w-0 flex-1 truncate font-medium hover:underline">{m.name}</Link>
+        <StateBadge state={m.state} lastOutcome={lc?.outcome} />
+        {incident && <Link to={`/incidents/${incident.id}`} className="shrink-0 text-sm font-medium text-red-700 hover:underline">Incident</Link>}
+      </div>
+      {open && (
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-3 border-t border-line bg-neutral-50/60 px-4 py-3 text-sm sm:grid-cols-4">
+          <div className="col-span-2"><dt className="text-xs text-neutral-500">URL</dt><dd className="break-all">{m.method} {m.url}</dd></div>
+          <div><dt className="text-xs text-neutral-500">Last check</dt><dd>{lc ? `${describe(lc)} · ${ago(lc.observed_at)}` : 'No checks yet'}</dd></div>
+          <div><dt className="text-xs text-neutral-500">Response time</dt><dd className="tabular-nums">{lc && lc.outcome !== 'unknown' ? `${lc.total_ms} ms` : '–'}</dd></div>
+          <div><dt className="text-xs text-neutral-500">Interval</dt><dd>every {m.interval_seconds}s</dd></div>
+          <div><dt className="text-xs text-neutral-500">Status page</dt><dd>{m.published ? 'Published' : 'Not published'}</dd></div>
+          <div className="col-span-2 flex items-end gap-4">
+            <Link to={`/monitors/${m.id}`} className="font-medium underline underline-offset-2">Details</Link>
+            {incident && <Link to={`/incidents/${incident.id}`} className="font-medium text-red-700 underline underline-offset-2">View incident</Link>}
+          </div>
+        </dl>
+      )}
+    </li>
   )
 }
 
@@ -169,32 +205,9 @@ export default function Dashboard() {
         <section key={g.key}>
           <SectionTitle>{g.label} <span className="tabular-nums">· {count(g.key)}</span></SectionTitle>
           <ul className="mt-2 divide-y divide-line rounded-xl border border-line">
-            {g.items.map((m) => {
-              const incident = activeAll.find((i) => i.monitor_id === m.id)
-              return (
-                <li key={m.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 hover:bg-neutral-50">
-                  <Link to={`/monitors/${m.id}`} className="flex min-w-0 flex-1 basis-56 flex-wrap items-center gap-x-4 gap-y-1">
-                    <span className="min-w-0 flex-1 basis-56">
-                      <span className="block truncate font-medium">{m.name}</span>
-                      <span className="block truncate text-sm text-neutral-500">{m.url}</span>
-                    </span>
-                    <span className="w-44"><StateBadge state={m.state} lastOutcome={m.last_check?.outcome} /></span>
-                    <span className="w-56 text-sm text-neutral-500">
-                      {m.last_check ? (
-                        <>
-                          {describe(m.last_check)}
-                          {m.last_check.outcome !== 'unknown' && <span className="tabular-nums"> · {m.last_check.total_ms} ms</span>}
-                          <span> · {ago(m.last_check.observed_at)}</span>
-                        </>
-                      ) : (
-                        'No checks yet'
-                      )}
-                    </span>
-                  </Link>
-                  {incident && <Link to={`/incidents/${incident.id}`} className="text-sm font-medium text-red-700 hover:underline">View incident</Link>}
-                </li>
-              )
-            })}
+            {g.items.map((m) => (
+              <Row key={m.id} m={m} incident={activeAll.find((i) => i.monitor_id === m.id)} />
+            ))}
           </ul>
         </section>
       ))}
