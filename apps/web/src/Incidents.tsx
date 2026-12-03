@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { api } from './api'
 import { ago, usePoll, useWorkspace, type Monitor } from './monitors'
 import { EmptyState, ErrorNote, Loading, PageHeader, btn } from './ui'
-import { STATUS_LABEL, STATUS_PILL, lasted, usePagedIncidents, type IncidentStatus } from './incident'
+import { STATUS_DOT, STATUS_LABEL, lasted, usePagedIncidents, type IncidentStatus } from './incident'
 
 const FILTERS: { value: IncidentStatus | ''; label: string }[] = [
   { value: '', label: 'All' },
@@ -67,14 +67,15 @@ export default function Incidents() {
         <ul className="mt-6 divide-y divide-line rounded-xl border border-line">
           {items.map((i) => (
             <li key={i.id}>
-              <Link to={`/incidents/${i.id}`} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 hover:bg-neutral-50">
-                <span className={`rounded-full border px-2 py-px text-[11px] font-medium leading-4 ${STATUS_PILL[i.status]}`}>{STATUS_LABEL[i.status]}</span>
-                <span className="min-w-0 flex-1 basis-48">
-                  <span className="block truncate font-medium">{names[i.monitor_id] ?? 'Unknown monitor'}</span>
-                  <span className="block text-sm text-neutral-500"><span className="capitalize">{i.condition}</span> · {i.severity}</span>
+              <Link to={`/incidents/${i.id}`} className="flex items-center gap-3 px-4 py-2.5 text-sm hover:bg-neutral-50">
+                <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${STATUS_DOT[i.status]}`} />
+                <span className="sr-only">{STATUS_LABEL[i.status]}</span>
+                <span className="min-w-0 flex-1 truncate">
+                  <span className="font-medium">{names[i.monitor_id] ?? 'Unknown monitor'}</span>
+                  <span className="text-neutral-500"> · <span className="capitalize">{i.condition}</span></span>
                 </span>
-                <span className="text-sm text-neutral-500 sm:w-44">
-                  {i.resolved_at ? `Lasted ${lasted(i.started_at, i.resolved_at)} · ${ago(i.resolved_at)}` : `Ongoing ${lasted(i.started_at, null)}`}
+                <span className="shrink-0 tabular-nums text-neutral-500">
+                  {i.resolved_at ? `${lasted(i.started_at, i.resolved_at)} · ${ago(i.resolved_at)}` : `Ongoing ${lasted(i.started_at, null)}`}
                 </span>
               </Link>
             </li>
