@@ -130,21 +130,24 @@ function Strip({ name, days, range }: { name: string; days: DayRow[]; range: Ran
 export default function StatusPage() {
   const { workspace } = useParams()
   const [range, setRange] = useState<Range>('90d')
-  const [data, setData] = useState<{ last_checked_at?: string | null; components: Component[]; incidents: Incident[]; history: Past[] } | null>(null)
+  const [data, setData] = useState<{ range?: Range; last_checked_at?: string | null; components: Component[]; incidents: Incident[]; history: Past[] } | null>(null)
   const [error, setError] = useState(false)
 
   useEffect(() => {
+    let stale = false // a slower response for an earlier range must not overwrite the current one
     const load = () =>
-      api<{ last_checked_at?: string | null; components: Component[]; incidents: Incident[]; history: Past[] }>(`/status/${workspace}?range=${range}`)
-        .then((d) => { setData(d!); setError(false) })
-        .catch((e) => { if (e?.status === 404) { setData({ components: [], incidents: [], history: [] }); setError(false) } else setError(true) })
+      api<{ range?: Range; last_checked_at?: string | null; components: Component[]; incidents: Incident[]; history: Past[] }>(`/status/${workspace}?range=${range}`)
+        .then((d) => { if (!stale) { setData(d!); setError(false) } })
+        .catch((e) => { if (stale) return; if (e?.status === 404) { setData({ components: [], incidents: [], history: [] }); setError(false) } else setError(true) })
     void load()
     const id = setInterval(() => { if (document.visibilityState === 'visible') void load() }, 60000)
-    return () => clearInterval(id)
+    return () => { stale = true; clearInterval(id) }
   }, [workspace, range])
 
   if (data === null && !error) return <p role="status" className="p-12 text-center text-sm text-neutral-500">Loading…</p>
   const items = data?.components ?? []
+  const shown = data?.range ?? range // labels follow the data on screen, not the button just clicked
+  const loading = shown !== range
   const incidents = data?.incidents ?? []
   const history = data?.history ?? []
   const status = data === null ? { dot: 'bg-neutral-300', headline: 'Status unavailable', note: 'Could not load the status. Try again shortly.' } : overall(items)
@@ -187,18 +190,18 @@ export default function StatusPage() {
                 ))}
               </div>
             </div>
-            <ul className="mt-3 divide-y divide-[#E5E7EB] rounded-[10px] border border-[#E5E7EB] px-5">
-              {items.map((c) => (
-                <li key={c.name} className="py-5">
+            <ul aria-busy={loading} className={`mt-3 divide-y divide-[#E5E7EB] rounded-[10px] border border-[#E5E7EB] px-5 transition-opacity ${loading ? 'opacity-50' : ''}`}>
+              {items.map((c, n) => (
+                <li key={`${n}${c.name}`} className="py-5">
                   <div className="flex items-baseline justify-between gap-3">
                     <span className="min-w-0 truncate text-sm font-medium text-neutral-900">{c.name}</span>
                     <span className={`shrink-0 text-xs font-normal ${text[c.state]}`}>{label[c.state]}</span>
                   </div>
-                  <Strip name={c.name} days={c.buckets} range={range} />
+                  <Strip key={shown} name={c.name} days={c.buckets} range={shown} />
                   <div className="mt-2 flex justify-between text-xs text-neutral-500">
-                    <span>{ranges.find((r) => r.id === range)!.text} ago</span>
+                    <span>{ranges.find((r) => r.id === shown)!.text} ago</span>
                     <span className="tabular-nums">{c.uptime_pct === null ? 'No uptime data' : `${c.uptime_pct.toFixed(2)}% uptime`}</span>
-                    <span>Today</span>
+                    <span>{shown === '24h' || shown === '7d' ? 'Now' : 'Today'}</span>
                   </div>
                 </li>
               ))}
