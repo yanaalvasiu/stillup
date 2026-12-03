@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { api, ApiError } from './api'
 import { ago, usePoll, useWorkspace, type Monitor } from './monitors'
 import StateBadge from './StateBadge'
-import { STATUS_DOT, STATUS_LABEL, TRANSITION_LABEL, actorName, type IncidentDetail as Detail } from './incident'
+import { STATUS_DOT, STATUS_LABEL, TRANSITION_LABEL, actorName, resolveNeedsConfirm, type IncidentDetail as Detail } from './incident'
 
 export default function IncidentDetail() {
   const { id } = useParams()
@@ -31,7 +31,7 @@ export default function IncidentDetail() {
   usePoll(load)
 
   async function act(to: 'acknowledge' | 'resolve') {
-    if (to === 'resolve' && monitor?.state === 'down' && !confirm(`${monitor.name} is still down. Resolving closes this incident only; the monitor stays down and its recorded downtime is kept. Continue?`)) return
+    if (to === 'resolve' && resolveNeedsConfirm(monitor?.state) && !confirm(`${monitor.name} is still down. Resolving closes this incident only; the monitor stays down and its recorded downtime is kept. Continue?`)) return
     setBusy(true)
     setActionError('')
     try {

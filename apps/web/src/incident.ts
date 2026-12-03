@@ -39,6 +39,11 @@ export const TRANSITION_LABEL: Record<IncidentEvent['transition'], string> = {
   resolved: 'Resolved',
 }
 
+/** Resolving a monitor that is still down needs confirmation: only the incident closes, the monitor stays down. */
+export function resolveNeedsConfirm(state: string | undefined) {
+  return state === 'down'
+}
+
 /** Who made a transition; automatic ones have no actor. */
 export function actorName(e: Pick<IncidentEvent, 'actor'>) {
   return e.actor ? e.actor.name : 'Automatic'
