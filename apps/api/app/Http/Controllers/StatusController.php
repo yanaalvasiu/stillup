@@ -15,7 +15,8 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * Public, so it is a whitelist: a component is only name, current state, uptime over the range and, per UTC hour or day, a status (ok, degraded, down, maintenance, unknown), uptime and downtime seconds;
- * an incident is only a title, a status and a start time; a past one a title and its start and end. Nothing else (URL, method, ids, errors, latency, actors,
+ * with `show_latency` on, also the bucket's average response time in whole ms (never raw timings or per-check data);
+ * an incident is only a title, a status and a start time; a past one a title and its start and end. Nothing else (URL, method, ids, errors, raw latency, actors,
  * comments) leaves this class.
  */
 class StatusController extends Controller
@@ -78,6 +79,9 @@ class StatusController extends Controller
             $raw = $b == $current || ($hourly && $b == $step($current, -1) && ! $r);
             $t = $raw ? Availability::forMonitor($m, $b, $b == $current ? $now : $step($b, 1)) : null;
             [$k, $dt] = $raw ? [$t['known_seconds'], $t['downtime_seconds']] : [$r->known_seconds ?? 0, $r->downtime_seconds ?? 0];
+            if ($m->show_latency) {
+                $latency = $raw ? $this->liveLatency($m, $b, $b == $current ? $now : $step($b, 1)) : ($r && $r->checks_up ? (int) round($r->latency_sum_ms / $r->checks_up) : null);
+            }
             $known += $k;
             $down += $dt;
             // A bucket with no known time that overlaps maintenance is maintenance, not missing data.
@@ -85,7 +89,7 @@ class StatusController extends Controller
             $buckets[] = [
                 'start' => $hourly ? $b->toIso8601ZuluString() : $b->toDateString(), 'status' => $status,
                 'uptime_pct' => $k ? round(($k - $dt) / $k * 100, 3) : null, 'downtime_seconds' => $dt,
-            ];
+            ] + ($m->show_latency ? ['latency_ms' => $latency] : []);
         }
 
         return [
@@ -96,5 +100,15 @@ class StatusController extends Controller
             'uptime_pct' => $known ? round(($known - $down) / $known * 100, 3) : null,
             'buckets' => $buckets,
         ];
+    }
+
+    /** Average total_ms of passing scheduled checks in [$a, $b), for buckets that have no rollup row yet. */
+    private function liveLatency(Monitor $m, CarbonImmutable $a, CarbonImmutable $b): ?int
+    {
+        $avg = DB::table('monitor_checks')->join('check_runs', 'check_runs.id', '=', 'monitor_checks.check_run_id')
+            ->where('monitor_checks.monitor_id', $m->id)->where('check_runs.purpose', 'scheduled')->where('outcome', 'up')
+            ->where('clamped_at', '>=', $a)->where('clamped_at', '<', $b)->avg('total_ms');
+
+        return $avg === null ? null : (int) round($avg);
     }
 }

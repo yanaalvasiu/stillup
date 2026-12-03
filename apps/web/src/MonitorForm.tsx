@@ -54,6 +54,7 @@ export default function MonitorForm() {
       status_min: Number(f.get('status_min')),
       status_max: Number(f.get('status_max')),
       published: f.get('published') === 'on',
+      show_latency: f.get('show_latency') === 'on',
     }
     setBusy(true)
     setErrors({})
@@ -116,6 +117,13 @@ export default function MonitorForm() {
           <span>
             Show on the public status page
             <span className="block text-xs text-neutral-500">Anyone with the page link sees this monitor's name and its status, but not its URL.</span>
+          </span>
+        </label>
+        <label className="flex items-start gap-2 text-sm">
+          <input type="checkbox" name="show_latency" defaultChecked={m?.show_latency ?? false} className="mt-1" />
+          <span>
+            Show response time on the public status page
+            <span className="block text-xs text-neutral-500">Only applies when shown on the page. Visitors see the average response time per bar, nothing more detailed.</span>
           </span>
         </label>
         {editing && <p className="text-xs text-neutral-500">Changing the URL, method, timeout or status range starts fresh: earlier failures no longer count.</p>}

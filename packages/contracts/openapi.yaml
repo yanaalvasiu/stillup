@@ -338,13 +338,13 @@ paths:
           description: Monitors by name.
           content:
             application/json:
-              example: { data: [{ id: 01JMON, name: Homepage, url: 'https://example.com', method: GET, interval_seconds: 60, timeout_ms: 10000, status_min: 200, status_max: 299, latency_threshold_ms: null, degraded_threshold: 3, published: false, enabled: true, state: up, last_check: { outcome: up, error_class: null, status_code: 200, total_ms: 96, observed_at: '2026-01-01T00:00:05Z' } }] }
+              example: { data: [{ id: 01JMON, name: Homepage, url: 'https://example.com', method: GET, interval_seconds: 60, timeout_ms: 10000, status_min: 200, status_max: 299, latency_threshold_ms: null, degraded_threshold: 3, published: false, show_latency: false, enabled: true, state: up, last_check: { outcome: up, error_class: null, status_code: 200, total_ms: 96, observed_at: '2026-01-01T00:00:05Z' } }] }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '404': { $ref: '#/components/responses/NotFound' }
     post:
       tags: [Monitors]
       summary: Create a monitor
-      description: Auth required. Owner, admin or editor. The first check is queued immediately. Defaults are method GET, interval 60, timeout 10000, status 200 to 299. Interval is 30, 60 or 300 seconds; timeout is 1000 to 30000 ms and shorter than the interval. Optional `published` (boolean, default false) puts the monitor's name and status on the public status page. Optional `latency_threshold_ms` (1 to 600000, null turns degraded off) and `degraded_threshold` (1 to 100, default 3) set the degraded state; see docs/monitoring.md.
+      description: Auth required. Owner, admin or editor. The first check is queued immediately. Defaults are method GET, interval 60, timeout 10000, status 200 to 299. Interval is 30, 60 or 300 seconds; timeout is 1000 to 30000 ms and shorter than the interval. Optional `published` (boolean, default false) puts the monitor's name and status on the public status page. Optional `show_latency` (boolean, default false) also shows its average response time per bucket there. Optional `latency_threshold_ms` (1 to 600000, null turns degraded off) and `degraded_threshold` (1 to 100, default 3) set the degraded state; see docs/monitoring.md.
       security: [{ session: [] }, { bearer: [] }]
       requestBody:
         required: true
@@ -356,7 +356,7 @@ paths:
           description: Created.
           content:
             application/json:
-              example: { data: { id: 01JMON, name: Homepage, url: 'https://example.com', method: GET, interval_seconds: 60, timeout_ms: 10000, status_min: 200, status_max: 299, latency_threshold_ms: null, degraded_threshold: 3, published: false, enabled: true, state: up, last_check: { outcome: up, error_class: null, status_code: 200, total_ms: 96, observed_at: '2026-01-01T00:00:05Z' } } }
+              example: { data: { id: 01JMON, name: Homepage, url: 'https://example.com', method: GET, interval_seconds: 60, timeout_ms: 10000, status_min: 200, status_max: 299, latency_threshold_ms: null, degraded_threshold: 3, published: false, show_latency: false, enabled: true, state: up, last_check: { outcome: up, error_class: null, status_code: 200, total_ms: 96, observed_at: '2026-01-01T00:00:05Z' } } }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -393,7 +393,7 @@ paths:
           description: Updated.
           content:
             application/json:
-              example: { data: { id: 01JMON, name: Homepage, url: 'https://example.com', method: GET, interval_seconds: 60, timeout_ms: 10000, status_min: 200, status_max: 299, latency_threshold_ms: null, degraded_threshold: 3, published: false, enabled: true, state: up, last_check: { outcome: up, error_class: null, status_code: 200, total_ms: 96, observed_at: '2026-01-01T00:00:05Z' } } }
+              example: { data: { id: 01JMON, name: Homepage, url: 'https://example.com', method: GET, interval_seconds: 60, timeout_ms: 10000, status_min: 200, status_max: 299, latency_threshold_ms: null, degraded_threshold: 3, published: false, show_latency: false, enabled: true, state: up, last_check: { outcome: up, error_class: null, status_code: 200, total_ms: 96, observed_at: '2026-01-01T00:00:05Z' } } }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -641,7 +641,7 @@ paths:
       tags: [Status]
       summary: Public status page data
       description: >-
-        Auth none (public), rate limited to 60 per minute. Only monitors with `published: true` appear, each as a component with its name, current state (`ok`, `degraded`, `down`, `maintenance` or `unknown`; `maintenance` while a maintenance window is active), uptime over the range and, per bucket (`buckets`, oldest first, ending with the current hour or day), its `start` (ISO time for hourly buckets, UTC date for daily ones), a status, the bucket's uptime (null with no known time) and its downtime seconds. Buckets with no known time are `unknown`, never `ok`, except that one overlapping a maintenance window is `maintenance`. Unresolved down incidents of those monitors are listed as `incidents` (title, status `investigating` or `acknowledged`, start time). Outages resolved in the last 90 days are listed as `history`, newest first, at most 20 (title, start and end time). Nothing else about a monitor is exposed. A workspace that does not exist and one with nothing published both give 404.
+        Auth none (public), rate limited to 60 per minute. Only monitors with `published: true` appear, each as a component with its name, current state (`ok`, `degraded`, `down`, `maintenance` or `unknown`; `maintenance` while a maintenance window is active), uptime over the range and, per bucket (`buckets`, oldest first, ending with the current hour or day), its `start` (ISO time for hourly buckets, UTC date for daily ones), a status, the bucket's uptime (null with no known time) and its downtime seconds, plus `latency_ms` (average response time of passing checks in whole ms, null with none) only for monitors with `show_latency` on. Buckets with no known time are `unknown`, never `ok`, except that one overlapping a maintenance window is `maintenance`. Unresolved down incidents of those monitors are listed as `incidents` (title, status `investigating` or `acknowledged`, start time). Outages resolved in the last 90 days are listed as `history`, newest first, at most 20 (title, start and end time). Nothing else about a monitor is exposed; latency only with `show_latency`, never raw. A workspace that does not exist and one with nothing published both give 404.
       security: []
       parameters:
         - { name: range, in: query, required: false, schema: { type: string, enum: ['24h', '7d', '30d', '90d'], default: 90d }, description: 'Window ending now. 24h and 7d give hourly buckets (24 and 168), 30d and 90d give daily buckets (30 and 90). Anything else is 422.' }

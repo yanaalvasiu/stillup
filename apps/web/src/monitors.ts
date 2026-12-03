@@ -14,6 +14,7 @@ export type Monitor = {
   status_max: number
   enabled: boolean
   published: boolean
+  show_latency: boolean
   state: State
   last_check: LastCheck | null
 }

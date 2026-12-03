@@ -3,7 +3,7 @@ import { useParams } from 'react-router-dom'
 import { api } from './api'
 
 export type Day = 'ok' | 'degraded' | 'down' | 'maintenance' | 'unknown'
-type DayRow = { start: string; status: Day; uptime_pct: number | null; downtime_seconds: number }
+type DayRow = { start: string; status: Day; uptime_pct: number | null; downtime_seconds: number; latency_ms?: number | null }
 export type Component = { name: string; state: Day; uptime_pct: number | null; buckets: DayRow[] }
 export type Past = { title: string; started_at: string; resolved_at: string }
 export type Range = '24h' | '7d' | '30d' | '90d'
@@ -83,6 +83,7 @@ function Strip({ name, days, range }: { name: string; days: DayRow[]; range: Ran
             <>
               <div className="text-neutral-500">{d.uptime_pct.toFixed(2)}% uptime</div>
               <div className="text-neutral-500">{d.downtime_seconds ? `Down ${duration(d.downtime_seconds)}` : 'No downtime'}</div>
+              {d.latency_ms != null && <div className="text-neutral-500">{d.latency_ms} ms average</div>}
             </>
           )}
         </div>
