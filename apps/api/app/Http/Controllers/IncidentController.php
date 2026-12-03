@@ -7,6 +7,7 @@ use App\Models\Incident;
 use App\Models\IncidentEvent;
 use App\Models\Monitor;
 use App\Models\Workspace;
+use App\Monitoring\StatusNotifier;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -68,6 +69,10 @@ class IncidentController extends Controller
 
             return $i;
         });
+
+        if ($to === 'resolved') {
+            StatusNotifier::incident($i, true);
+        }
 
         return response()->json(['data' => $this->present($i)]);
     }
