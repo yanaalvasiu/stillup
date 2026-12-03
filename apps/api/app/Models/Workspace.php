@@ -27,6 +27,11 @@ class Workspace extends Model
         return $this->hasMany(Incident::class);
     }
 
+    public function alertChannels(): HasMany
+    {
+        return $this->hasMany(AlertChannel::class);
+    }
+
     public function members(): HasMany
     {
         return $this->hasMany(WorkspaceMember::class);

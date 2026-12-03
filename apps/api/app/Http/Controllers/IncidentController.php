@@ -7,6 +7,7 @@ use App\Models\Incident;
 use App\Models\IncidentEvent;
 use App\Models\Monitor;
 use App\Models\Workspace;
+use App\Monitoring\AlertOutbox;
 use App\Monitoring\StatusNotifier;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
@@ -66,6 +67,7 @@ class IncidentController extends Controller
                 ? ['status' => 'resolved', 'resolved_at' => $now]
                 : ['status' => 'acknowledged', 'acknowledged_at' => $now, 'acknowledged_by' => $request->user()->id]);
             IncidentEvent::create(['incident_id' => $i->id, 'actor_id' => $request->user()->id, 'transition' => $to, 'comment' => $comment, 'occurred_at' => $now]);
+            AlertOutbox::enqueue($i, $to, Monitor::findOrFail($i->monitor_id), $now);
 
             return $i;
         });
