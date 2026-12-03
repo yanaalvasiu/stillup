@@ -1,13 +1,29 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { api, ApiError } from './api'
+import { useWorkspace } from './monitors'
+import { EmptyState, ErrorNote, PageHeader, btn, btnPrimary, inputClass } from './ui'
 
 type Channel = { id: string; type: 'email' | 'webhook'; name: string; url: string | null; created_at: string }
 type Created = Channel & { secret: string | null }
 
 /** Owners and admins only. Secrets appear once, right after a webhook channel is created. */
-export default function AlertChannels({ workspaceId }: { workspaceId: string }) {
+export default function AlertChannelsPage() {
+  const { ws } = useWorkspace()
+  if (!ws) return null
+  if (ws.role !== 'owner' && ws.role !== 'admin') {
+    return (
+      <>
+        <PageHeader title="Alert channels" />
+        <div className="mt-6"><EmptyState title="Owners and admins only">Ask an owner or admin to set up where incident alerts go.</EmptyState></div>
+      </>
+    )
+  }
+  return <Channels workspaceId={ws.id} />
+}
+
+function Channels({ workspaceId }: { workspaceId: string }) {
   const base = `/workspaces/${workspaceId}/alert-channels`
-  const [channels, setChannels] = useState<Channel[]>([])
+  const [channels, setChannels] = useState<Channel[] | null>(null)
   const [type, setType] = useState<'email' | 'webhook'>('email')
   const [error, setError] = useState('')
   const [status, setStatus] = useState('')
@@ -73,8 +89,9 @@ export default function AlertChannels({ workspaceId }: { workspaceId: string }) 
 
   return (
     <>
-      <h2 className="mt-10 text-sm font-medium text-neutral-500">Alert channels</h2>
-      {error && <p role="alert" className="mt-3 text-sm text-red-700">{error}</p>}
+      <PageHeader title="Alert channels" />
+      <p className="mt-1 text-sm text-neutral-500">Where stillup sends an alert when a monitor goes down or recovers.</p>
+      {error && <div className="mt-3"><ErrorNote>{error}</ErrorNote></div>}
       {status && <p role="status" className="mt-3 text-sm text-neutral-600">{status}</p>}
       {secret && (
         <div role="status" className="mt-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm">
@@ -84,31 +101,49 @@ export default function AlertChannels({ workspaceId }: { workspaceId: string }) 
         </div>
       )}
 
-      <form onSubmit={add} className="mt-4 flex flex-wrap items-end gap-3">
-        <select value={type} onChange={(e) => setType(e.target.value as 'email' | 'webhook')} aria-label="Channel type" className="border-0 border-b border-neutral-500 bg-transparent py-2 text-sm focus:outline-none">
-          <option value="email">Email to members</option>
-          <option value="webhook">Webhook</option>
-        </select>
-        <input name="name" required maxLength={80} placeholder="Name" aria-label="Channel name" className="min-w-40 flex-1 border-0 border-b border-neutral-500 bg-transparent py-2 text-sm placeholder:text-neutral-500 focus:border-neutral-900 focus:outline-none" />
-        {type === 'webhook' && (
-          <input name="url" type="url" required placeholder="https://" aria-label="Webhook URL" className="min-w-60 flex-1 border-0 border-b border-neutral-500 bg-transparent py-2 text-sm placeholder:text-neutral-500 focus:border-neutral-900 focus:outline-none" />
-        )}
-        <button className="rounded-lg bg-neutral-900 px-4 py-2 text-sm font-medium text-white hover:bg-neutral-700">Add channel</button>
-      </form>
+      {channels?.length === 0 && (
+        <div className="mt-6"><EmptyState title="No alert channels yet">Without a channel nobody is notified when a monitor goes down. Add one below; email goes to every member.</EmptyState></div>
+      )}
+      {channels && channels.length > 0 && (
+        <ul className="mt-6 divide-y divide-line rounded-xl border border-line text-sm">
+          {channels.map((c) => (
+            <li key={c.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
+              <span className="min-w-0 flex-1 basis-48">
+                <span className="block font-medium">{c.name}</span>
+                <span className="block truncate text-neutral-500">{c.type === 'email' ? 'Email to members' : c.url}</span>
+              </span>
+              <span className="flex gap-2">
+                <button onClick={() => void test(c)} className={btn}>Send test</button>
+                <button onClick={() => void remove(c)} className={`${btn} hover:text-red-700`}>Remove</button>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
 
-      <ul className="mt-4 divide-y divide-neutral-100 text-sm">
-        {channels.map((c) => (
-          <li key={c.id} className="flex items-center gap-3 py-2.5">
-            <span className="font-medium">{c.name}</span>
-            <span className="text-neutral-500">{c.type === 'email' ? 'Email to members' : c.url}</span>
-            <span className="ml-auto flex gap-4">
-              <button onClick={() => void test(c)} className="text-neutral-600 hover:text-neutral-900">Send test</button>
-              <button onClick={() => void remove(c)} className="text-neutral-500 hover:text-red-700">Remove</button>
-            </span>
-          </li>
-        ))}
-        {channels.length === 0 && <li className="py-2.5 text-neutral-500">No alert channels yet.</li>}
-      </ul>
+      <form onSubmit={add} className="mt-8 grid max-w-xl gap-4 rounded-xl border border-line p-4">
+        <h2 className="text-sm font-medium">Add a channel</h2>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <label className="text-sm font-medium text-neutral-800">
+            <span className="mb-1.5 block">Type</span>
+            <select value={type} onChange={(e) => setType(e.target.value as 'email' | 'webhook')} className={inputClass}>
+              <option value="email">Email to members</option>
+              <option value="webhook">Webhook</option>
+            </select>
+          </label>
+          <label className="text-sm font-medium text-neutral-800">
+            <span className="mb-1.5 block">Name</span>
+            <input name="name" required maxLength={80} className={inputClass} />
+          </label>
+        </div>
+        {type === 'webhook' && (
+          <label className="text-sm font-medium text-neutral-800">
+            <span className="mb-1.5 block">Webhook URL</span>
+            <input name="url" type="url" required placeholder="https://" className={inputClass} />
+          </label>
+        )}
+        <div><button className={btnPrimary}>Add channel</button></div>
+      </form>
     </>
   )
 }

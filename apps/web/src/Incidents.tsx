@@ -2,7 +2,8 @@ import { useCallback, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from './api'
 import { ago, usePoll, useWorkspace, type Monitor } from './monitors'
-import { STATUS_DOT, STATUS_LABEL, usePagedIncidents, type IncidentStatus } from './incident'
+import { EmptyState, ErrorNote, Loading, PageHeader, btn } from './ui'
+import { STATUS_DOT, STATUS_LABEL, lasted, usePagedIncidents, type IncidentStatus } from './incident'
 
 const FILTERS: { value: IncidentStatus | ''; label: string }[] = [
   { value: '', label: 'All' },
@@ -35,8 +36,8 @@ export default function Incidents() {
 
   return (
     <>
-      <h1 className="text-xl font-semibold tracking-tight">Incidents</h1>
-      <div role="group" aria-label="Filter by status" className="mt-4 flex flex-wrap gap-2">
+      <PageHeader title="Incidents" />
+      <div role="group" aria-label="Filter by status" className="mt-4 inline-flex max-w-full overflow-x-auto rounded-lg border border-line p-0.5">
         {FILTERS.map((f) => (
           <button
             key={f.label}
@@ -45,36 +46,37 @@ export default function Incidents() {
               setFilter(f.value)
               setCursor(null)
             }}
-            className={`rounded-lg px-3 py-1.5 text-sm font-medium ${filter === f.value ? 'bg-neutral-900 text-white' : 'border border-neutral-300 hover:bg-neutral-50'}`}
+            className={`shrink-0 rounded-md px-3 py-1.5 text-sm font-medium ${filter === f.value ? 'bg-neutral-900 text-white' : 'text-neutral-600 hover:text-neutral-900'}`}
           >
             {f.label}
           </button>
         ))}
       </div>
-      {(loadError || namesError) && <p role="alert" className="mt-3 text-sm text-red-700">{loadError || namesError}</p>}
-      {!items && !loadError && <p role="status" className="mt-6 text-sm text-neutral-500">Loading…</p>}
+      {(loadError || namesError) && <div className="mt-3"><ErrorNote onRetry={() => void load()}>{loadError || namesError}</ErrorNote></div>}
+      {!items && !loadError && <div className="mt-6"><Loading /></div>}
 
       {items?.length === 0 && cursor === null && (
-        <div className="mt-6 rounded-xl border border-dashed border-neutral-300 px-6 py-14 text-center">
-          <h2 className="font-medium">No incidents</h2>
-          <p className="mx-auto mt-1 max-w-sm text-sm text-neutral-500">Incidents open when a monitor goes down and close when it recovers.</p>
+        <div className="mt-6">
+          <EmptyState title={filter ? `No ${STATUS_LABEL[filter].toLowerCase()} incidents` : 'No incidents'}>
+            Incidents open when a monitor goes down and close when it recovers.
+          </EmptyState>
         </div>
       )}
 
       {items && items.length > 0 && (
-        <ul className="mt-6 divide-y divide-neutral-100 border-y border-neutral-100">
+        <ul className="mt-6 divide-y divide-line rounded-xl border border-line">
           {items.map((i) => (
             <li key={i.id}>
-              <Link to={`/incidents/${i.id}`} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3 hover:bg-neutral-50">
-                <span className="min-w-0 flex-1 basis-56">
-                  <span className="block truncate font-medium">{names[i.monitor_id] ?? 'Unknown monitor'}</span>
-                  <span className="block text-sm capitalize text-neutral-500">{i.condition}</span>
+              <Link to={`/incidents/${i.id}`} className="flex items-center gap-3 px-4 py-2.5 text-sm hover:bg-neutral-50">
+                <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${STATUS_DOT[i.status]}`} />
+                <span className="sr-only">{STATUS_LABEL[i.status]}</span>
+                <span className="min-w-0 flex-1 truncate">
+                  <span className="font-medium">{names[i.monitor_id] ?? 'Unknown monitor'}</span>
+                  <span className="text-neutral-500"> · <span className="capitalize">{i.condition}</span></span>
                 </span>
-                <span className="inline-flex w-36 items-center gap-1.5 text-sm">
-                  <span aria-hidden="true" className={`size-2 rounded-full ${STATUS_DOT[i.status]}`} />
-                  {STATUS_LABEL[i.status]}
+                <span className="shrink-0 tabular-nums text-neutral-500">
+                  {i.resolved_at ? `${lasted(i.started_at, i.resolved_at)} · ${ago(i.resolved_at)}` : `Ongoing ${lasted(i.started_at, null)}`}
                 </span>
-                <span className="w-32 text-sm text-neutral-500">Started {ago(i.started_at)}</span>
               </Link>
             </li>
           ))}
@@ -83,8 +85,8 @@ export default function Incidents() {
 
       {items && (meta?.prev_cursor || meta?.next_cursor) && (
         <div className="mt-4 flex justify-between text-sm">
-          <button disabled={!meta.prev_cursor} onClick={() => setCursor(meta.prev_cursor)} className="rounded-lg border border-neutral-300 px-3 py-1.5 font-medium hover:bg-neutral-50 disabled:opacity-40">Newer</button>
-          <button disabled={!meta.next_cursor} onClick={() => setCursor(meta.next_cursor)} className="rounded-lg border border-neutral-300 px-3 py-1.5 font-medium hover:bg-neutral-50 disabled:opacity-40">Older</button>
+          <button disabled={!meta.prev_cursor} onClick={() => setCursor(meta.prev_cursor)} className={btn}>Newer</button>
+          <button disabled={!meta.next_cursor} onClick={() => setCursor(meta.next_cursor)} className={btn}>Older</button>
         </div>
       )}
     </>

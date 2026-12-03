@@ -2,8 +2,9 @@ import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { api, ApiError } from './api'
 import { useWorkspace, type Monitor } from './monitors'
+import { Loading, PageHeader, btn, btnPrimary, inputClass } from './ui'
 
-const input = 'block w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-900 shadow-sm placeholder:text-neutral-400 focus:border-neutral-900 focus:outline-none focus:ring-2 focus:ring-neutral-900/10 disabled:bg-neutral-50 aria-invalid:border-red-600 aria-invalid:ring-red-600/10'
+const input = inputClass
 
 function Row({ name, label, hint, error, children }: { name: string; label: string; hint?: string; error?: string; children: (p: object) => React.ReactNode }) {
   const id = useId()
@@ -76,20 +77,23 @@ export default function MonitorForm() {
     }
   }
 
-  if (editing && !m) return message ? <p role="alert" className="text-sm text-red-700">{message}</p> : <p role="status" className="text-sm text-neutral-500">Loading…</p>
+  if (editing && !m) return message ? <p role="alert" className="text-sm text-red-700">{message}</p> : <Loading />
   const e = (k: string) => errors[k]?.[0]
 
   return (
     <>
-      <h1 className="text-xl font-semibold tracking-tight">{editing ? 'Edit monitor' : 'Add monitor'}</h1>
-      <form ref={form} onSubmit={submit} noValidate className="mt-6 grid max-w-xl gap-6" key={m?.id ?? 'new'}>
+      <PageHeader title={editing ? 'Edit monitor' : 'Add monitor'} />
+      <form ref={form} onSubmit={submit} noValidate className="mt-6 grid max-w-2xl gap-6" key={m?.id ?? 'new'}>
+        <fieldset className="grid gap-4 rounded-xl border border-line p-4 sm:p-5"><legend className="px-1 text-sm font-semibold">Target</legend><p className="-mt-1 text-xs text-neutral-500">What to check.</p>
         <Row name="name" label="Name" error={e('name')}>
           {(p) => <input {...p} required maxLength={120} defaultValue={m?.name} className={input} />}
         </Row>
         <Row name="url" label="URL" hint="Private and internal addresses are blocked and reported as “blocked”, not as downtime." error={e('url')}>
           {(p) => <input {...p} type="url" required inputMode="url" autoCapitalize="none" spellCheck={false} placeholder="https://example.com/health" defaultValue={m?.url} className={input} />}
         </Row>
-        <div className="grid grid-cols-2 gap-4">
+        </fieldset>
+        <fieldset className="grid gap-4 rounded-xl border border-line p-4 sm:p-5"><legend className="px-1 text-sm font-semibold">Schedule</legend><p className="-mt-1 text-xs text-neutral-500">How often, and what counts as up.</p>
+        <div className="grid gap-4 sm:grid-cols-2">
           <Row name="method" label="Method" error={e('method')}>
             {(p) => <select {...p} defaultValue={m?.method ?? 'GET'} className={input}><option>GET</option><option>HEAD</option></select>}
           </Row>
@@ -103,7 +107,7 @@ export default function MonitorForm() {
             )}
           </Row>
         </div>
-        <div className="grid grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <Row name="timeout_s" label="Timeout (s)" hint="1 to 30, under the interval" error={e('timeout_s')}>
             {(p) => <input {...p} type="number" inputMode="numeric" min={1} max={30} step={1} required defaultValue={(m?.timeout_ms ?? 10000) / 1000} className={input} />}
           </Row>
@@ -114,6 +118,8 @@ export default function MonitorForm() {
             {(p) => <input {...p} type="number" inputMode="numeric" min={100} max={599} required defaultValue={m?.status_max ?? 299} className={input} />}
           </Row>
         </div>
+        </fieldset>
+        <fieldset className="grid gap-4 rounded-xl border border-line p-4 sm:p-5"><legend className="px-1 text-sm font-semibold">Status page</legend><p className="-mt-1 text-xs text-neutral-500">Choose what visitors of your public page see.</p>
         <div className="grid gap-3">
           <label className={toggle}>
             <input type="checkbox" name="published" defaultChecked={m?.published ?? false} className="mt-0.5 size-4 accent-neutral-900" />
@@ -130,13 +136,14 @@ export default function MonitorForm() {
             </span>
           </label>
         </div>
+        </fieldset>
         {editing && <p className="text-xs text-neutral-500">Changing the URL, method, timeout or status range starts fresh: earlier failures no longer count.</p>}
         {message && <p role="alert" className="text-sm text-red-700">{message}</p>}
-        <div className="flex gap-3">
-          <button type="submit" disabled={busy} className="rounded-lg bg-neutral-900 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-neutral-700 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50">
+        <div className="flex gap-3 border-t border-line pt-5">
+          <button type="submit" disabled={busy} className={btnPrimary}>
             {editing ? 'Save changes' : 'Add monitor'}
           </button>
-          <Link to={editing ? `/monitors/${id}` : '/'} className="rounded-lg border border-neutral-300 bg-white px-4 py-2 text-sm font-medium shadow-sm hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-offset-2">Cancel</Link>
+          <Link to={editing ? `/monitors/${id}` : '/'} className={`${btn} px-4 py-2`}>Cancel</Link>
         </div>
       </form>
     </>

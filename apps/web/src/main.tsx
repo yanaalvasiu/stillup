@@ -8,6 +8,7 @@ import Incidents from './Incidents'
 import MonitorDetail from './MonitorDetail'
 import MonitorForm from './MonitorForm'
 import './index.css'
+import AlertChannels from './AlertChannels'
 import AcceptInvite from './AcceptInvite'
 import CreateAccount from './CreateAccount'
 import ForgotPassword from './ForgotPassword'
@@ -39,6 +40,7 @@ createRoot(document.getElementById('root')!).render(
             <Route path="monitors/:id/edit" element={<MonitorForm />} />
             <Route path="incidents" element={<Incidents />} />
             <Route path="incidents/:id" element={<IncidentDetail />} />
+            <Route path="alerts" element={<AlertChannels />} />
             <Route path="team" element={<Team />} />
           </Route>
         </Routes>
