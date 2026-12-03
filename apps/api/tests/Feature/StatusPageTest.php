@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\Role;
+use App\Models\Incident;
 use App\Models\MaintenanceWindow;
 use App\Models\Monitor;
 use App\Models\MonitorStateEvent;
@@ -214,5 +215,34 @@ class StatusPageTest extends TestCase
         $on = $yesterday();
         $this->assertSame(251, $on['latency_ms']); // 1002 / 4, rounded
         $this->assertArrayNotHasKey('latency_max_ms', $on);
+    }
+
+    public function test_feed_lists_public_incidents_only(): void
+    {
+        $m = $this->monitor(['name' => 'Site <b>']);
+        $hidden = $this->monitor(['name' => 'Private', 'published' => false]);
+        Incident::create(['workspace_id' => $this->ws->id, 'monitor_id' => $m->id, 'started_at' => $this->now->subHour()]);
+        Incident::create(['workspace_id' => $this->ws->id, 'monitor_id' => $hidden->id, 'started_at' => $this->now->subHour()]);
+        Incident::create(['workspace_id' => $this->ws->id, 'monitor_id' => $m->id, 'status' => 'resolved', 'started_at' => $this->now->subDays(2), 'resolved_at' => $this->now->subDay()]);
+
+        $r = $this->get($this->url().'/feed')->assertOk();
+        $this->assertStringStartsWith('application/atom+xml', $r->headers->get('Content-Type'));
+        $xml = simplexml_load_string($r->getContent());
+        $this->assertNotFalse($xml);
+        $titles = [];
+        foreach ($xml->entry as $e) {
+            $titles[] = (string) $e->title;
+        }
+        $this->assertSame(['Investigating: Site <b> outage', 'Resolved: Site <b> outage'], $titles);
+        $body = $r->getContent();
+        $this->assertStringNotContainsString('Private', $body);
+        $this->assertStringNotContainsString('secret.example.com', $body);
+        $this->assertStringNotContainsString($m->id, $body);
+    }
+
+    public function test_feed_is_404_with_nothing_published(): void
+    {
+        $this->monitor(['published' => false]);
+        $this->get($this->url().'/feed')->assertNotFound();
     }
 }

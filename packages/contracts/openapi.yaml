@@ -653,6 +653,23 @@ paths:
               example: { data: { range: 90d, components: [{ name: Homepage, state: ok, uptime_pct: 99.95, buckets: [{ start: '2026-01-01', status: ok, uptime_pct: 100.0, downtime_seconds: 0 }] }], incidents: [{ title: Homepage outage, status: investigating, started_at: '2026-01-01T00:00:00Z' }], history: [{ title: Homepage outage, started_at: '2025-12-20T10:00:00Z', resolved_at: '2025-12-20T10:30:00Z' }] } }
         '404': { $ref: '#/components/responses/NotFound' }
         '429': { $ref: '#/components/responses/TooMany' }
+  /status/{workspace}/feed:
+    parameters:
+      - { name: workspace, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [Status]
+      summary: Atom feed of status page incidents
+      description: >-
+        Auth none (public), rate limited to 60 per minute. Atom 1.0, newest first, one entry per active incident (`Investigating: ...`) and per outage resolved in the last 90 days (`Resolved: ...`, at most 20), with the same title-only content as the status page. Entry ids are opaque and stable. 404 when nothing is published.
+      security: []
+      responses:
+        '200':
+          description: Atom XML.
+          content:
+            application/atom+xml:
+              example: '<feed xmlns="http://www.w3.org/2005/Atom"><title>Acme status</title><entry><title>Investigating: Homepage outage</title></entry></feed>'
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooMany' }
   /status/{workspace}/subscribers:
     parameters:
       - { name: workspace, in: path, required: true, schema: { type: string } }

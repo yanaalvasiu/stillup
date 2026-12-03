@@ -10,6 +10,8 @@ use App\Monitoring\Availability;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -35,12 +37,7 @@ class StatusController extends Controller
         abort_if($monitors->isEmpty(), 404);
         $now = CarbonImmutable::now()->utc();
 
-        $incidents = Incident::whereIn('monitor_id', $monitors->pluck('id'))->where('condition', 'down')->where('status', '<>', 'resolved')
-            ->orderBy('started_at')->orderBy('id')->get();
-
-        // Resolved outages of the last 90 days, newest first. Only a title and two times, like active ones.
-        $past = Incident::whereIn('monitor_id', $monitors->pluck('id'))->where('condition', 'down')->where('status', 'resolved')
-            ->where('resolved_at', '>=', $now->subDays(90))->orderByDesc('resolved_at')->orderByDesc('id')->limit(20)->get();
+        [$incidents, $past] = $this->incidents($monitors, $now);
 
         return response()->json(['data' => [
             'range' => $range,
@@ -56,6 +53,50 @@ class StatusController extends Controller
                 'resolved_at' => $i->resolved_at->utc()->toIso8601ZuluString(),
             ])->all(),
         ]]);
+    }
+
+    /** Public Atom feed of the same incidents the page lists, so it exposes nothing more. Entry ids are salted hashes, not internal ids. */
+    public function feed(Workspace $workspace): Response
+    {
+        $monitors = $workspace->monitors()->where('published', true)->orderBy('name')->orderBy('id')->get();
+        abort_if($monitors->isEmpty(), 404);
+        [$active, $past] = $this->incidents($monitors, CarbonImmutable::now()->utc());
+
+        $entries = $active->map(fn (Incident $i) => [$i, false])->concat($past->map(fn (Incident $i) => [$i, true]))
+            ->map(function ($p) use ($monitors) {
+                [$i, $resolved] = $p;
+                $title = $monitors->firstWhere('id', $i->monitor_id)->name.' outage';
+                $at = ($resolved ? $i->resolved_at : $i->started_at)->utc();
+
+                return ['id' => 'urn:stillup:'.hash_hmac('sha256', $i->id.($resolved ? ':resolved' : ':open'), config('app.key')),
+                    'title' => ($resolved ? 'Resolved: ' : 'Investigating: ').$title, 'updated' => $at->toIso8601ZuluString(),
+                    'summary' => $resolved ? "{$title} is resolved." : "We are investigating: {$title}."];
+            })->sortByDesc('updated')->values();
+
+        $page = config('app.frontend_url').'/status/'.$workspace->id;
+        $e = fn (string $s) => htmlspecialchars($s, ENT_XML1 | ENT_QUOTES, 'UTF-8');
+        $xml = '<?xml version="1.0" encoding="utf-8"?>'."\n".'<feed xmlns="http://www.w3.org/2005/Atom">'
+            .'<title>'.$e($workspace->name.' status').'</title><id>urn:stillup:'.$e($workspace->id).'</id>'
+            .'<updated>'.($entries->first()['updated'] ?? CarbonImmutable::now()->utc()->toIso8601ZuluString()).'</updated>'
+            .'<link rel="alternate" href="'.$e($page).'"/><link rel="self" href="'.$e(url("/api/v1/status/{$workspace->id}/feed")).'"/>';
+        foreach ($entries as $x) {
+            $xml .= '<entry><id>'.$e($x['id']).'</id><title>'.$e($x['title']).'</title><updated>'.$x['updated'].'</updated>'
+                .'<link rel="alternate" href="'.$e($page).'"/><summary>'.$e($x['summary']).'</summary></entry>';
+        }
+
+        return response($xml.'</feed>', 200, ['Content-Type' => 'application/atom+xml; charset=utf-8']);
+    }
+
+    /** @return array{0: Collection, 1: Collection} active down incidents, then outages resolved in the last 90 days (newest first, max 20). */
+    private function incidents(Collection $monitors, CarbonImmutable $now): array
+    {
+        $ids = $monitors->pluck('id');
+
+        return [
+            Incident::whereIn('monitor_id', $ids)->where('condition', 'down')->where('status', '<>', 'resolved')->orderBy('started_at')->orderBy('id')->get(),
+            Incident::whereIn('monitor_id', $ids)->where('condition', 'down')->where('status', 'resolved')
+                ->where('resolved_at', '>=', $now->subDays(90))->orderByDesc('resolved_at')->orderByDesc('id')->limit(20)->get(),
+        ];
     }
 
     private function component(Monitor $m, CarbonImmutable $now, string $period, int $count): array
