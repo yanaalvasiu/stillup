@@ -33,6 +33,7 @@ class AuthController extends Controller
             'email' => ['required', 'email:rfc', 'max:255'],
             'password' => ['required', 'string', 'min:12', 'confirmed'],
             'workspace_name' => ['required', 'string', 'max:255'],
+            'timezone' => ['sometimes', 'string', 'timezone:all'],
         ]);
 
         $user = DB::transaction(function () use ($data) {
@@ -43,7 +44,7 @@ class AuthController extends Controller
             }
 
             $user = User::create(['name' => $data['name'], 'email' => $data['email'], 'password' => $data['password']]);
-            Workspace::create(['name' => $data['workspace_name']])
+            Workspace::create(['name' => $data['workspace_name'], 'timezone' => $data['timezone'] ?? 'UTC'])
                 ->members()->create(['user_id' => $user->id, 'role' => Role::Owner]);
 
             return $user;

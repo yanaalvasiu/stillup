@@ -10,7 +10,7 @@ export default function Setup() {
   const auth = useAuth()
   const navigate = useNavigate()
   const [step, setStep] = useState(1)
-  const [values, setValues] = useState({ name: '', email: '', password: '', password_confirmation: '', workspace_name: '' })
+  const [values, setValues] = useState({ name: '', email: '', password: '', password_confirmation: '', workspace_name: '', timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' })
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState(false)
 
@@ -65,6 +65,12 @@ export default function Setup() {
       ) : (
         <form onSubmit={submit} className="space-y-3">
           <Field label="Workspace name" required autoFocus {...bind('workspace_name')} />
+          <label className="block text-xs text-neutral-500">Timezone
+            <select name="timezone" value={values.timezone} onChange={(e) => setValues({ ...values, timezone: e.target.value })} className="mt-1 block w-full border-0 border-b border-neutral-500 bg-transparent px-0 py-2.5 text-sm text-neutral-900">
+              {[...new Set([values.timezone, ...Intl.supportedValuesOf('timeZone'), 'UTC'])].map((z) => <option key={z}>{z}</option>)}
+            </select>
+            {errors.timezone && <span role="alert" className="mt-1 block text-xs text-red-700">{errors.timezone}</span>}
+          </label>
           {errors.form && <p role="alert" className="text-xs text-red-700">{errors.form}</p>}
           <button className={buttonClass} disabled={busy}>Create workspace</button>
           <button type="button" onClick={() => setStep(1)} className="w-full text-sm text-neutral-500 hover:text-neutral-900">Back</button>

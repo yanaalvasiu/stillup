@@ -33,6 +33,20 @@ class AuthTest extends TestCase
         $this->assertSame(1, User::count());
     }
 
+    public function test_setup_stores_timezone_and_rejects_unknown(): void
+    {
+        $this->spa()->postJson('/api/v1/setup', ['timezone' => 'Mars/Base'] + $this->setup)
+            ->assertUnprocessable()->assertJsonValidationErrors('timezone');
+        $this->spa()->postJson('/api/v1/setup', ['timezone' => 'Europe/Berlin'] + $this->setup)
+            ->assertCreated()->assertJsonPath('data.workspaces.0.timezone', 'Europe/Berlin');
+    }
+
+    public function test_setup_timezone_defaults_to_utc(): void
+    {
+        $this->spa()->postJson('/api/v1/setup', $this->setup)
+            ->assertCreated()->assertJsonPath('data.workspaces.0.timezone', 'UTC');
+    }
+
     public function test_setup_validates_password(): void
     {
         $this->spa()->postJson('/api/v1/setup', ['password' => 'short', 'password_confirmation' => 'short'] + $this->setup)

@@ -38,6 +38,7 @@ class User extends Authenticatable
             'workspaces' => $this->memberships()->with('workspace')->get()->map(fn ($m) => [
                 'id' => $m->workspace_id,
                 'name' => $m->workspace->name,
+                'timezone' => $m->workspace->timezone,
                 'role' => $m->role->value,
             ])->all(),
         ];
