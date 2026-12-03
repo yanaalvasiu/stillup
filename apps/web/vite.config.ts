@@ -7,5 +7,5 @@ const api = { target: 'http://localhost:8100', changeOrigin: false }
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
-  server: { proxy: { '/api': api, '/sanctum': api } },
+  server: { allowedHosts: ['.trycloudflare.com'], proxy: { '/api': api, '/sanctum': api } },
 })

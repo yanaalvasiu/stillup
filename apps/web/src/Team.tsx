@@ -58,7 +58,7 @@ export default function Team() {
 
       <p className="mt-1 text-sm text-neutral-500">Owners and admins manage people and alerts, editors manage monitors, viewers read.</p>
       {canManage && (
-        <form onSubmit={invite} className="mt-6 flex flex-wrap items-end gap-3 rounded-xl border border-line p-4">
+        <form onSubmit={invite} className="mt-6 flex flex-wrap items-end gap-3 rounded-2xl border border-line bg-white shadow-card p-4">
           <label className="min-w-60 flex-1 text-sm font-medium text-neutral-800">
             <span className="mb-1.5 block">Invite by email</span>
             <input name="email" type="email" required className={inputClass} />
@@ -74,7 +74,7 @@ export default function Team() {
       )}
 
       <h2 className="mt-8 text-sm font-medium text-neutral-500">Members <span className="tabular-nums">· {members.length}</span></h2>
-      <ul className="mt-2 divide-y divide-line rounded-xl border border-line text-sm">
+      <ul className="mt-2 divide-y divide-line rounded-2xl border border-line bg-white shadow-card text-sm">
         {members.map((m) => (
           <li key={m.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
             <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-neutral-100 text-sm font-medium uppercase text-neutral-600">{m.user.name.charAt(0)}</span>
@@ -100,7 +100,7 @@ export default function Team() {
       {canManage && invites.length > 0 && (
         <>
           <h2 className="mt-8 text-sm font-medium text-neutral-500">Pending invitations</h2>
-          <ul className="mt-2 divide-y divide-line rounded-xl border border-line text-sm">
+          <ul className="mt-2 divide-y divide-line rounded-2xl border border-line bg-white shadow-card text-sm">
             {invites.map((i) => (
               <li key={i.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
                 <span className="min-w-0 flex-1 basis-48 truncate font-medium">{i.email}</span>

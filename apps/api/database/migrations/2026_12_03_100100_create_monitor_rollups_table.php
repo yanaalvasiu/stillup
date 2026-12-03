@@ -13,7 +13,7 @@ return new class extends Migration
         Schema::create('monitor_rollups', function (Blueprint $table) {
             $table->foreignUlid('monitor_id')->constrained()->cascadeOnDelete();
             $table->string('period', 4);
-            $table->timestampTz('bucket_start');
+            $table->dateTime('bucket_start', 6);
             $table->unsignedInteger('window_seconds');   // bucket length minus paused time
             $table->unsignedInteger('known_seconds');
             $table->unsignedInteger('downtime_seconds');
@@ -22,7 +22,7 @@ return new class extends Migration
             $table->unsignedInteger('checks_unknown')->default(0);
             $table->unsignedBigInteger('latency_sum_ms')->default(0); // over up checks
             $table->unsignedInteger('latency_max_ms')->nullable();
-            $table->timestampTz('computed_at');
+            $table->dateTime('computed_at', 6);
             $table->primary(['monitor_id', 'period', 'bucket_start']);
         });
         DB::statement("alter table monitor_rollups add constraint monitor_rollups_period_check check (period in ('hour','day'))");

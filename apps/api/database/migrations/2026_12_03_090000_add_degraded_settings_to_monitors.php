@@ -20,6 +20,7 @@ return new class extends Migration
 
     public function down(): void
     {
+        DB::statement('alter table monitors drop check monitors_degraded_check');
         Schema::table('monitors', fn (Blueprint $t) => $t->dropColumn(['latency_threshold_ms', 'degraded_threshold', 'consecutive_slow', 'consecutive_fast']));
     }
 };

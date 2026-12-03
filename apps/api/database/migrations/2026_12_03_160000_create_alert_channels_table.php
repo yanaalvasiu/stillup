@@ -15,7 +15,7 @@ return new class extends Migration
             $table->string('type', 16);
             $table->string('name', 80);
             $table->text('config');           // encrypted JSON: webhook url and signing secret
-            $table->timestampsTz();
+            $table->timestamps(6);
         });
         DB::statement("ALTER TABLE alert_channels ADD CONSTRAINT alert_channels_type_check CHECK (type IN ('email', 'webhook'))");
     }

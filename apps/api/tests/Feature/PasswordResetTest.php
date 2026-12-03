@@ -83,8 +83,13 @@ class PasswordResetTest extends TestCase
         $this->withHeader('Origin', 'http://localhost')->getJson('/api/v1/user')->assertUnauthorized();
     }
 
+    public function test_database_connection_is_read_committed(): void
+    {
+        $this->assertSame('READ-COMMITTED', \DB::selectOne('select @@transaction_isolation as i')->i);
+    }
+
     public function test_database_connection_is_utc(): void
     {
-        $this->assertSame('UTC', \DB::selectOne('show timezone')->TimeZone);
+        $this->assertSame('+00:00', \DB::selectOne('select @@session.time_zone as tz')->tz);
     }
 }

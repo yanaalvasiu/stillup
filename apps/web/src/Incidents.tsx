@@ -37,7 +37,7 @@ export default function Incidents() {
   return (
     <>
       <PageHeader title="Incidents" />
-      <div role="group" aria-label="Filter by status" className="mt-4 inline-flex max-w-full overflow-x-auto rounded-lg border border-line p-0.5">
+      <div role="group" aria-label="Filter by status" className="mt-4 inline-flex max-w-full overflow-x-auto rounded-xl border border-line bg-white p-0.5">
         {FILTERS.map((f) => (
           <button
             key={f.label}
@@ -64,7 +64,7 @@ export default function Incidents() {
       )}
 
       {items && items.length > 0 && (
-        <ul className="mt-6 divide-y divide-line rounded-xl border border-line">
+        <ul className="mt-6 divide-y divide-line rounded-2xl border border-line bg-white shadow-card">
           {items.map((i) => (
             <li key={i.id}>
               <Link to={`/incidents/${i.id}`} className="flex items-center gap-3 px-4 py-2.5 text-sm hover:bg-neutral-50">

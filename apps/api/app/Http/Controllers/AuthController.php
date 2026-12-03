@@ -17,7 +17,7 @@ use Laravel\Sanctum\PersonalAccessToken;
 
 class AuthController extends Controller
 {
-    private const SETUP_LOCK = 7_301_001;
+    private const SETUP_LOCK = 'stillup:setup';
 
     public function setupStatus(): JsonResponse
     {
@@ -36,19 +36,24 @@ class AuthController extends Controller
             'timezone' => ['sometimes', 'string', 'timezone:all'],
         ]);
 
-        $user = DB::transaction(function () use ($data) {
-            // Serializes concurrent setup calls: the loser waits, then sees the user and gets 409.
-            DB::select('select pg_advisory_xact_lock(?)', [self::SETUP_LOCK]);
-            if (User::exists()) {
-                abort(409, 'Already installed.');
-            }
+        // Serializes concurrent setup calls: the loser waits, then sees the committed user and gets 409.
+        // Taken outside the transaction and released in finally, so it can never outlive the request.
+        abort_unless(DB::selectOne('select get_lock(?, 10) as l', [self::SETUP_LOCK])->l, 503, 'Setup is busy, retry.');
+        try {
+            $user = DB::transaction(function () use ($data) {
+                if (User::exists()) {
+                    abort(409, 'Already installed.');
+                }
 
-            $user = User::create(['name' => $data['name'], 'email' => $data['email'], 'password' => $data['password']]);
-            Workspace::create(['name' => $data['workspace_name'], 'timezone' => $data['timezone'] ?? 'UTC'])
-                ->members()->create(['user_id' => $user->id, 'role' => Role::Owner]);
+                $user = User::create(['name' => $data['name'], 'email' => $data['email'], 'password' => $data['password']]);
+                Workspace::create(['name' => $data['workspace_name'], 'timezone' => $data['timezone'] ?? 'UTC'])
+                    ->members()->create(['user_id' => $user->id, 'role' => Role::Owner]);
 
-            return $user;
-        });
+                return $user;
+            });
+        } finally {
+            DB::select('select release_lock(?)', [self::SETUP_LOCK]);
+        }
 
         Auth::guard('web')->login($user);
         $request->session()->regenerate();

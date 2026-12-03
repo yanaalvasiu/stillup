@@ -15,16 +15,16 @@ return new class extends Migration
             $table->ulid('id')->primary();
             $table->string('name');
             $table->string('email')->unique();
-            $table->timestampTz('email_verified_at')->nullable();
+            $table->dateTime('email_verified_at', 6)->nullable();
             $table->string('password');
             $table->rememberToken();
-            $table->timestampsTz();
+            $table->timestamps(6);
         });
 
         Schema::create('password_reset_tokens', function (Blueprint $table) {
             $table->string('email')->primary();
             $table->string('token');
-            $table->timestampTz('created_at')->nullable();
+            $table->dateTime('created_at', 6)->nullable();
         });
 
         Schema::create('sessions', function (Blueprint $table) {
