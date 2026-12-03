@@ -54,6 +54,38 @@ function duration(s: number) {
   return h ? `${h}h ${m}m` : `${m}m ${s % 60}s`
 }
 
+const RANK: Record<Day, number> = { unknown: 0, ok: 1, maintenance: 2, degraded: 3, down: 4 }
+
+/** Merge `n` neighbouring buckets into one: worst status wins, downtime adds up, uptime averages over known buckets. */
+function merge(rows: DayRow[], n: number): DayRow[] {
+  const out: DayRow[] = []
+  for (let k = 0; k < rows.length; k += n) {
+    const g = rows.slice(k, k + n)
+    const known = g.filter((r) => r.uptime_pct !== null)
+    const lat = g.filter((r) => r.latency_ms != null)
+    out.push({
+      start: g[0].start,
+      status: g.reduce<Day>((w, r) => (RANK[r.status] > RANK[w] ? r.status : w), 'unknown'),
+      uptime_pct: known.length ? known.reduce((t, r) => t + r.uptime_pct!, 0) / known.length : null,
+      downtime_seconds: g.reduce((t, r) => t + r.downtime_seconds, 0),
+      latency_ms: lat.length ? Math.round(lat.reduce((t, r) => t + r.latency_ms!, 0) / lat.length) : undefined,
+    })
+  }
+  return out
+}
+
+/** True below Tailwind's `sm` width; bars thinner than ~3px cannot be seen or touched. */
+function useNarrow() {
+  const [narrow, setNarrow] = useState(() => window.matchMedia('(max-width: 639px)').matches)
+  useEffect(() => {
+    const q = window.matchMedia('(max-width: 639px)')
+    const on = () => setNarrow(q.matches)
+    q.addEventListener('change', on)
+    return () => q.removeEventListener('change', on)
+  }, [])
+  return narrow
+}
+
 /** One strip of day bars. Hover (or touch) a bar for that day's uptime and downtime. */
 function Subscribe({ workspace }: { workspace: string }) {
   const [msg, setMsg] = useState('')
@@ -89,13 +121,15 @@ function Subscribe({ workspace }: { workspace: string }) {
   )
 }
 
-function Strip({ name, days, range }: { name: string; days: DayRow[]; range: Range }) {
+function Strip({ name, days: all, range }: { name: string; days: DayRow[]; range: Range }) {
+  const narrow = useNarrow()
+  const days = narrow && all.length > 48 ? merge(all, Math.ceil(all.length / 45)) : all
   const [i, setI] = useState<number | null>(null)
   const d = i === null ? null : days[i]
   const edge = i === null ? 'center' : i < 8 ? 'left' : i > days.length - 9 ? 'right' : 'center'
   return (
     <div className="relative mt-3" onPointerLeave={() => setI(null)}>
-      <div className="flex h-[26px] gap-[2px]" role="img" aria-label={`${name}: ${ranges.find((r) => r.id === range)!.long.toLowerCase()}`}>
+      <div className={`flex h-[26px] ${days.length > 60 ? 'gap-px' : 'gap-[2px]'}`} role="img" aria-label={`${name}: ${ranges.find((r) => r.id === range)!.long.toLowerCase()}`}>
         {days.map((x, k) => (
           <span
             key={x.start}
@@ -132,6 +166,7 @@ export default function StatusPage() {
   const [range, setRange] = useState<Range>('90d')
   const [data, setData] = useState<{ range?: Range; last_checked_at?: string | null; components: Component[]; incidents: Incident[]; history: Past[] } | null>(null)
   const [error, setError] = useState(false)
+  const [reload, setReload] = useState(0)
   const [, setTick] = useState(0)
   useEffect(() => { const id = setInterval(() => setTick((t) => t + 1), 5000); return () => clearInterval(id) }, []) // keeps "checked 12s ago" moving between fetches
 
@@ -146,9 +181,18 @@ export default function StatusPage() {
     const id = setInterval(refresh, 15000)
     document.addEventListener('visibilitychange', refresh) // catch up at once when the tab comes back
     return () => { stale = true; clearInterval(id); document.removeEventListener('visibilitychange', refresh) }
-  }, [workspace, range])
+  }, [workspace, range, reload])
 
-  if (data === null && !error) return <p role="status" className="p-12 text-center text-sm text-neutral-500">Loading…</p>
+  if (data === null && !error) {
+    return (
+      <div className="min-h-screen bg-[#FAFAFA] px-4 py-10" role="status" aria-label="Loading">
+        <div className="mx-auto max-w-[760px] space-y-4 rounded-[10px] border border-[#E5E7EB] bg-white p-5">
+          <div className="h-8 w-2/3 animate-pulse rounded bg-neutral-100" />
+          {[0, 1, 2].map((n) => <div key={n} className="h-20 animate-pulse rounded-[10px] bg-neutral-100" />)}
+        </div>
+      </div>
+    )
+  }
   const items = data?.components ?? []
   const shown = data?.range ?? range // labels follow the data on screen, not the button just clicked
   const loading = shown !== range
@@ -157,8 +201,8 @@ export default function StatusPage() {
   const status = data === null ? { dot: 'bg-neutral-300', headline: 'Status unavailable', note: 'Could not load the status. Try again shortly.' } : overall(items)
 
   return (
-    <div className="min-h-screen bg-[#FAFAFA] px-4 py-10">
-      <div className="mx-auto max-w-[760px] rounded-[10px] border border-[#E5E7EB] bg-white px-5 pb-5">
+    <div className="min-h-screen bg-[#FAFAFA] px-2 py-4 sm:px-4 sm:py-10">
+      <div className="mx-auto max-w-[760px] rounded-[10px] border border-[#E5E7EB] bg-white px-4 pb-5 sm:px-5">
         <header className="flex flex-wrap items-center border-b border-[#E5E7EB] py-4">
           <h1 className="flex items-center gap-2 text-[15px] font-semibold tracking-tight text-neutral-900">
             <img src="/logo.png" alt="" className="size-6" />
@@ -173,28 +217,29 @@ export default function StatusPage() {
             <h2 className="text-[20px] font-semibold leading-tight tracking-tight text-neutral-900">{status.headline}</h2>
           </div>
           <p className="mt-1.5 text-sm text-neutral-500">{status.note}</p>
+          {data === null && <button type="button" onClick={() => setReload((n) => n + 1)} className="mt-2 rounded-md border border-neutral-300 bg-white px-2.5 py-1 text-xs font-medium hover:bg-neutral-50">Retry</button>}
           {data && <p className="text-sm text-neutral-500">{data.last_checked_at ? `Last checked ${ago(data.last_checked_at)}` : 'Not checked yet'}</p>}
         </section>
 
         {items.length > 0 && (
           <section className="mt-8">
-            <div className="flex items-baseline justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-[15px] font-semibold text-neutral-900">Service status</h2>
-              <div role="group" aria-label="Time range" className="flex rounded-lg border border-[#E5E7EB] p-0.5 text-xs">
+              <div role="group" aria-label="Time range" className="flex max-w-full overflow-x-auto rounded-lg border border-[#E5E7EB] p-0.5 text-xs">
                 {ranges.map((r) => (
                   <button
                     key={r.id}
                     type="button"
                     aria-pressed={range === r.id}
                     onClick={() => setRange(r.id)}
-                    className={`rounded-md px-2.5 py-1 ${range === r.id ? 'bg-neutral-900 text-white' : 'text-neutral-500 hover:text-neutral-900'}`}
+                    className={`shrink-0 rounded-md px-2.5 py-1.5 sm:py-1 ${range === r.id ? 'bg-neutral-900 text-white' : 'text-neutral-500 hover:text-neutral-900'}`}
                   >
                     {r.text}
                   </button>
                 ))}
               </div>
             </div>
-            <ul aria-busy={loading} className={`mt-3 divide-y divide-[#E5E7EB] rounded-[10px] border border-[#E5E7EB] px-5 transition-opacity ${loading ? 'opacity-50' : ''}`}>
+            <ul aria-busy={loading} className={`mt-3 divide-y divide-[#E5E7EB] rounded-[10px] border border-[#E5E7EB] px-3 transition-opacity sm:px-5 ${loading ? 'opacity-50' : ''}`}>
               {items.map((c, n) => (
                 <li key={`${n}${c.name}`} className="py-5">
                   <div className="flex items-baseline justify-between gap-3">

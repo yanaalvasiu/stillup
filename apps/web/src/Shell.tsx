@@ -1,25 +1,31 @@
 import { useEffect, useState } from 'react'
-import { Link, Navigate, NavLink, Outlet, useNavigate } from 'react-router-dom'
-import { AlertTriangle, Globe, LayoutDashboard, LogOut, Menu, Users, X, type LucideIcon } from 'lucide-react'
+import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { AlertTriangle, Bell, ExternalLink, Globe, LayoutDashboard, LogOut, Menu, Users, X, type LucideIcon } from 'lucide-react'
 import { api } from './api'
 import { useAuth } from './auth'
+import { usePoll } from './monitors'
+import { usePagedIncidents } from './incident'
 import { Splash } from './ui'
 
-type Item = { to: string; label: string; icon: LucideIcon; end?: boolean }
+type Item = { to: string; label: string; icon: LucideIcon; end?: boolean; external?: boolean; badge?: number }
 
-function SidebarBody({ workspaceId, workspaceName, email, onNavigate, onClose, onSignOut }: {
+const TITLES: [string, string][] = [['/incidents', 'Incidents'], ['/alerts', 'Alert channels'], ['/team', 'Team'], ['/monitors', 'Monitor']]
+
+function SidebarBody({ workspaceId, workspaceName, email, openIncidents, onNavigate, onClose, onSignOut }: {
   workspaceId: string
   workspaceName: string
   email: string
+  openIncidents: number
   onNavigate?: () => void
   onClose?: () => void
   onSignOut: () => void
 }) {
   const items: Item[] = [
     { to: '/', label: 'Overview', icon: LayoutDashboard, end: true },
-    { to: '/incidents', label: 'Incidents', icon: AlertTriangle },
-    { to: `/status/${workspaceId}`, label: 'Status page', icon: Globe },
+    { to: '/incidents', label: 'Incidents', icon: AlertTriangle, badge: openIncidents },
+    { to: '/alerts', label: 'Alert channels', icon: Bell },
     { to: '/team', label: 'Team', icon: Users },
+    { to: `/status/${workspaceId}`, label: 'Status page', icon: Globe, external: true },
   ]
   return (
     <>
@@ -37,20 +43,29 @@ function SidebarBody({ workspaceId, workspaceName, email, onNavigate, onClose, o
       <p className="truncate px-4 pb-3 text-xs text-zinc-500">{workspaceName}</p>
       <div className="border-b border-line" />
       <nav className="flex-1 overflow-y-auto px-3 py-3">
-        {items.map(({ to, label, icon: Icon, end }) => (
-          <NavLink
-            key={to}
-            to={to}
-            end={end}
-            onClick={onNavigate}
-            className={({ isActive }) =>
-              `flex h-10 items-center gap-3 rounded-md px-2 md:h-9 ${isActive ? 'bg-zinc-200/60 font-medium' : 'hover:bg-zinc-100'}`
-            }
-          >
-            <Icon className="size-4 text-zinc-600" />
-            {label}
-          </NavLink>
-        ))}
+        {items.map(({ to, label, icon: Icon, end, external, badge }) =>
+          external ? (
+            <a key={to} href={to} target="_blank" rel="noreferrer" className="flex h-10 items-center gap-3 rounded-md px-2 hover:bg-zinc-100 md:h-9">
+              <Icon className="size-4 text-zinc-600" />
+              {label}
+              <ExternalLink className="ml-auto size-3.5 text-zinc-400" aria-label="opens in a new tab" />
+            </a>
+          ) : (
+            <NavLink
+              key={to}
+              to={to}
+              end={end}
+              onClick={onNavigate}
+              className={({ isActive }) =>
+                `flex h-10 items-center gap-3 rounded-md px-2 md:h-9 ${isActive ? 'bg-zinc-200/60 font-medium' : 'hover:bg-zinc-100'}`
+              }
+            >
+              <Icon className="size-4 text-zinc-600" />
+              {label}
+              {!!badge && <span className="ml-auto rounded-full bg-bad px-1.5 text-xs font-medium tabular-nums text-white" aria-label={`${badge} open`}>{badge}</span>}
+            </NavLink>
+          ),
+        )}
       </nav>
       <div className="border-t border-line p-3">
         <p className="truncate px-2 text-xs text-zinc-500">{email}</p>
@@ -66,6 +81,12 @@ export default function Shell() {
   const auth = useAuth()
   const navigate = useNavigate()
   const [menuOpen, setMenuOpen] = useState(false)
+  const { pathname } = useLocation()
+  const wsId = auth.loading || auth.error ? undefined : auth.user?.workspaces[0]?.id
+  const open = usePagedIncidents(wsId, 'open')
+  usePoll(open.load)
+  const openCount = open.items?.length ?? 0
+  const title = pathname === '/' ? 'Overview' : (TITLES.find(([p]) => pathname.startsWith(p))?.[1] ?? 'stillup')
 
   useEffect(() => {
     if (!menuOpen) return
@@ -94,6 +115,7 @@ export default function Shell() {
     workspaceId: workspace?.id ?? '',
     workspaceName: workspace?.name ?? '',
     email: user.email,
+    openIncidents: openCount,
     onSignOut: signOut,
   }
 
@@ -123,10 +145,9 @@ export default function Shell() {
           >
             <Menu className="size-5" />
           </button>
-          <Link to="/" className="flex items-center gap-2 font-semibold">
-            <img src="/logo.png" alt="" className="size-6" />
-            stillup
-          </Link>
+          <Link to="/" aria-label="stillup home"><img src="/logo.png" alt="" className="size-6" /></Link>
+          <span className="truncate font-semibold">{title}</span>
+          {openCount > 0 && <Link to="/incidents" className="ml-auto rounded-full bg-bad px-2 py-0.5 text-xs font-medium text-white">{openCount} open</Link>}
         </header>
 
         <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 md:px-10 md:py-8">

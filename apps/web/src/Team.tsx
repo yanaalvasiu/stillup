@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { api, ApiError } from './api'
 import { useAuth } from './auth'
-import AlertChannels from './AlertChannels'
+import { PageHeader, btn, btnPrimary, inputClass } from './ui'
 
 type Member = { id: string; role: string; user: { id: string; name: string; email: string } }
 type Invite = { id: string; email: string; role: string; expires_at: string }
@@ -52,37 +52,43 @@ export default function Team() {
   if (!ws) return null
   return (
     <>
-      <h1 className="text-xl font-semibold tracking-tight">Team</h1>
+      <PageHeader title="Team" />
       {error && <p role="alert" className="mt-3 text-sm text-red-700">{error}</p>}
       {sent && <p role="status" className="mt-3 text-sm text-neutral-600">{sent}</p>}
 
       {canManage && (
         <form onSubmit={invite} className="mt-6 flex flex-wrap items-end gap-3">
-          <input name="email" type="email" required placeholder="Email to invite" aria-label="Email to invite" className="min-w-60 flex-1 border-0 border-b border-neutral-500 bg-transparent py-2 text-sm placeholder:text-neutral-500 focus:border-neutral-900 focus:outline-none" />
-          <select name="role" defaultValue="viewer" aria-label="Role" className="border-0 border-b border-neutral-500 bg-transparent py-2 text-sm focus:outline-none">
-            {ROLES.filter((r) => r !== 'owner' || ws.role === 'owner').map((r) => <option key={r}>{r}</option>)}
-          </select>
-          <button className="rounded-lg bg-neutral-900 px-4 py-2 text-sm font-medium text-white hover:bg-neutral-700">Invite</button>
+          <label className="min-w-60 flex-1 text-sm font-medium text-neutral-800">
+            <span className="mb-1.5 block">Invite by email</span>
+            <input name="email" type="email" required className={inputClass} />
+          </label>
+          <label className="text-sm font-medium text-neutral-800">
+            <span className="mb-1.5 block">Role</span>
+            <select name="role" defaultValue="viewer" className={inputClass}>
+              {ROLES.filter((r) => r !== 'owner' || ws.role === 'owner').map((r) => <option key={r}>{r}</option>)}
+            </select>
+          </label>
+          <button className={btnPrimary}>Invite</button>
         </form>
       )}
 
       <h2 className="mt-8 text-sm font-medium text-neutral-500">Members</h2>
       <ul className="mt-2 divide-y divide-neutral-100 text-sm">
         {members.map((m) => (
-          <li key={m.id} className="flex items-center gap-3 py-2.5">
+          <li key={m.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5">
             <span className="font-medium">{m.user.name}</span>
-            <span className="text-neutral-500">{m.user.email}</span>
+            <span className="min-w-0 break-all text-neutral-500">{m.user.email}</span>
             <span className="ml-auto">
               {canManage ? (
                 <select value={m.role} aria-label={`Role for ${m.user.email}`} onChange={(e) => {
                     if (m.user.id === me && !confirm('Change your own role? You may lose access to manage the team.')) return
                     void run(() => api(`/workspaces/${ws.id}/members/${m.id}`, 'PATCH', { role: e.target.value }))
-                  }} className="bg-transparent text-sm">
+                  }} className="rounded-md border border-neutral-300 bg-white px-2 py-1 text-sm">
                   {ROLES.map((r) => <option key={r}>{r}</option>)}
                 </select>
               ) : m.role}
             </span>
-            {canManage && <button onClick={() => confirm(`Remove ${m.user.email} from ${ws.name}?`) && void run(() => api(`/workspaces/${ws.id}/members/${m.id}`, 'DELETE'))} className="text-neutral-500 hover:text-red-700">Remove</button>}
+            {canManage && <button onClick={() => confirm(`Remove ${m.user.email} from ${ws.name}?`) && void run(() => api(`/workspaces/${ws.id}/members/${m.id}`, 'DELETE'))} className={`${btn} hover:text-red-700`}>Remove</button>}
           </li>
         ))}
       </ul>
@@ -92,18 +98,17 @@ export default function Team() {
           <h2 className="mt-8 text-sm font-medium text-neutral-500">Pending invitations</h2>
           <ul className="mt-2 divide-y divide-neutral-100 text-sm">
             {invites.map((i) => (
-              <li key={i.id} className="flex items-center gap-3 py-2.5">
+              <li key={i.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5">
                 <span>{i.email}</span>
                 <span className="text-neutral-500">{i.role}</span>
                 <span className="ml-auto text-neutral-500">expires {new Date(i.expires_at).toLocaleDateString()}</span>
-                <button onClick={() => void run(() => api(`/workspaces/${ws.id}/invitations/${i.id}`, 'DELETE'))} className="text-neutral-500 hover:text-red-700">Revoke</button>
+                <button onClick={() => void run(() => api(`/workspaces/${ws.id}/invitations/${i.id}`, 'DELETE'))} className={`${btn} hover:text-red-700`}>Revoke</button>
               </li>
             ))}
           </ul>
         </>
       )}
 
-      {canManage && <AlertChannels workspaceId={ws.id} />}
     </>
   )
 }

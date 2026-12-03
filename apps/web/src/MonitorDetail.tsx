@@ -3,13 +3,14 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api, ApiError } from './api'
 import LatencyChart from './LatencyChart'
 import StateBadge from './StateBadge'
-import { ago, describe, usePoll, useWorkspace, type Availability, type Check, type Monitor } from './monitors'
+import { ago, describe, usePoll, useChannelCount, useWorkspace, type Availability, type Check, type Monitor } from './monitors'
+import { Loading, ErrorNote, btn as btnBase, btnPrimary } from './ui'
 import { STATUS_DOT, STATUS_LABEL, usePagedIncidents } from './incident'
 
 type Detail = Monitor & { availability_24h: Availability }
 type Window = { id: string; starts_at: string; ends_at: string; note: string | null }
 
-const btn = 'rounded-lg border border-neutral-300 px-3 py-1.5 text-sm font-medium hover:bg-neutral-50 disabled:opacity-50'
+const btn = btnBase
 const field = 'flex flex-col gap-1.5 text-sm font-medium text-neutral-800'
 const control = 'block w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm font-normal text-neutral-900 shadow-sm focus:border-neutral-900 focus:outline-none focus:ring-2 focus:ring-neutral-900/10'
 const pct = (v: number | null) => (v === null ? 'N/A' : `${v.toFixed(v === 100 ? 0 : 2)}%`)
@@ -27,6 +28,7 @@ export default function MonitorDetail() {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const base = `/workspaces/${wsId}/monitors/${id}`
+  const channels = useChannelCount()
   const incidents = usePagedIncidents(wsId, '', id)
   usePoll(incidents.load)
 
@@ -56,15 +58,17 @@ export default function MonitorDetail() {
     }
   }
 
-  if (!m) return error ? <p role="alert" className="text-sm text-red-700">{error}</p> : <p role="status" className="text-sm text-neutral-500">Loading…</p>
+  if (!m) return error ? <ErrorNote onRetry={() => void load()}>{error}</ErrorNote> : <Loading />
   const a = m.availability_24h
+  const active = incidents.items?.find((i) => i.status !== 'resolved')
 
   return (
     <>
-      <p className="text-sm"><Link to="/" className="text-neutral-500 hover:text-neutral-900">← Monitors</Link></p>
+      <p className="text-sm"><Link to="/" className="text-neutral-500 hover:text-neutral-900">← Overview</Link></p>
       <div className="mt-2 flex flex-wrap items-center gap-3">
         <h1 className="text-xl font-semibold tracking-tight">{m.name}</h1>
         <StateBadge state={m.state} lastOutcome={m.last_check?.outcome} />
+        <span className="rounded-full border border-line px-2 py-0.5 text-xs text-neutral-500">{m.published ? 'On status page' : 'Not on status page'}</span>
         {canEdit && (
           <div className="ml-auto flex gap-2">
             <Link to={`/monitors/${m.id}/edit`} className={btn}>Edit</Link>
@@ -83,7 +87,18 @@ export default function MonitorDetail() {
         )}
       </div>
       <p className="mt-1 break-all text-sm text-neutral-500">{m.method} {m.url} · every {m.interval_seconds}s · OK {m.status_min}–{m.status_max}</p>
-      {error && <p role="alert" className="mt-3 text-sm text-red-700">{error}</p>}
+      {error && <div className="mt-3"><ErrorNote>{error}</ErrorNote></div>}
+
+      {(m.state === 'down' || active) && (
+        <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+          <span className="font-medium">{m.state === 'down' ? 'This monitor is down.' : 'An incident is still open.'}</span>
+          {m.last_check && <span>{describe(m.last_check)}</span>}
+          <span className="ml-auto flex flex-wrap gap-x-4">
+            {active && <Link to={`/incidents/${active.id}`} className="font-medium underline underline-offset-2">Open incident</Link>}
+            {channels === 0 && <Link to="/alerts" className="font-medium underline underline-offset-2">Set up alerts</Link>}
+          </span>
+        </div>
+      )}
 
       <dl className="mt-6 grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
         <div><dt className="text-xs text-neutral-500">Uptime, last 24 hours</dt><dd className="text-2xl font-semibold tabular-nums">{pct(a.uptime_pct)}</dd></div>
@@ -93,7 +108,52 @@ export default function MonitorDetail() {
       </dl>
       <p className="mt-1 text-xs text-neutral-500">Gaps in observation count as unknown, never as uptime.</p>
 
-      <h2 className="mt-8 text-sm font-medium text-neutral-500">Maintenance</h2>
+      <h2 className="mt-8 text-sm font-medium text-neutral-500">Response time</h2>
+      <div className="mt-2"><LatencyChart checks={checks} intervalSeconds={m.interval_seconds} /></div>
+
+      <h2 className="mt-8 text-sm font-medium text-neutral-500">Incidents</h2>
+      {incidents.error && <p role="alert" className="mt-2 text-sm text-red-700">{incidents.error}</p>}
+      {incidents.items?.length === 0 && <p className="mt-2 text-sm text-neutral-500">No incidents. An incident opens after 3 failed checks in a row.</p>}
+      {incidents.items && incidents.items.length > 0 && (
+        <ul className="mt-2 divide-y divide-neutral-100 border-y border-neutral-100">
+          {incidents.items.slice(0, 10).map((i) => (
+            <li key={i.id}>
+              <Link to={`/incidents/${i.id}`} className="flex items-center gap-4 py-2 text-sm hover:bg-neutral-50">
+                <span className="inline-flex w-36 items-center gap-1.5">
+                  <span aria-hidden="true" className={`size-2 rounded-full ${STATUS_DOT[i.status]}`} />
+                  {STATUS_LABEL[i.status]}
+                </span>
+                <span className="capitalize text-neutral-500">{i.condition}</span>
+                <span className="ml-auto text-neutral-500">Started {ago(i.started_at)}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <h2 className="mt-8 text-sm font-medium text-neutral-500">Recent checks</h2>
+      {checks.length === 0 ? (
+        <p className="mt-2 text-sm text-neutral-500">No checks yet.</p>
+      ) : (
+        <div className="mt-2 overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <caption className="sr-only">Most recent checks, newest first</caption>
+            <thead className="text-xs text-neutral-500"><tr><th className="py-1.5 font-normal">When</th><th className="font-normal">Result</th><th className="font-normal">Detail</th><th className="text-right font-normal">Time</th></tr></thead>
+            <tbody className="divide-y divide-neutral-100">
+              {checks.slice(0, 20).map((c) => (
+                <tr key={c.id}>
+                  <td className="py-1.5 text-neutral-500" title={new Date(c.observed_at).toLocaleString()}>{ago(c.observed_at)}</td>
+                  <td className={c.outcome === 'down' ? 'text-red-700' : ''}>{c.outcome === 'up' ? 'Up' : c.outcome === 'down' ? 'Down' : 'Could not run'}</td>
+                  <td className="text-neutral-500">{describe(c)}</td>
+                  <td className="text-right tabular-nums">{c.outcome === 'unknown' ? '–' : `${c.total_ms} ms`}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <details className="mt-8 rounded-xl border border-line p-4">
+        <summary className="cursor-pointer text-sm font-medium text-neutral-700">Maintenance{windows.length > 0 && ` · ${windows.length}`}</summary>
       <p className="mt-1 text-xs text-neutral-500">Time in a window is left out of uptime and downtime. It must start now or later and last at most 7 days.</p>
       {windows.length === 0 ? (
         <p className="mt-2 text-sm text-neutral-500">No upcoming maintenance.</p>
@@ -134,54 +194,11 @@ export default function MonitorDetail() {
           <label className={field}>Start<input required type="datetime-local" value={form.from} onChange={(e) => setForm({ ...form, from: e.target.value })} className={control} /></label>
           <label className={field}>End<input required type="datetime-local" value={form.to} onChange={(e) => setForm({ ...form, to: e.target.value })} className={control} /></label>
           <label className={`${field} min-w-48 flex-1`}>Note (private)<input maxLength={255} value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} className={control} /></label>
-          <button type="submit" disabled={busy} className="rounded-lg bg-neutral-900 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-neutral-700 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50">Schedule</button>
+          <button type="submit" disabled={busy} className={btnPrimary}>Schedule</button>
         </form>
       )}
 
-      <h2 className="mt-8 text-sm font-medium text-neutral-500">Response time</h2>
-      <div className="mt-2"><LatencyChart checks={checks} intervalSeconds={m.interval_seconds} /></div>
-
-      <h2 className="mt-8 text-sm font-medium text-neutral-500">Incidents</h2>
-      {incidents.error && <p role="alert" className="mt-2 text-sm text-red-700">{incidents.error}</p>}
-      {incidents.items?.length === 0 && <p className="mt-2 text-sm text-neutral-500">No incidents.</p>}
-      {incidents.items && incidents.items.length > 0 && (
-        <ul className="mt-2 divide-y divide-neutral-100 border-y border-neutral-100">
-          {incidents.items.slice(0, 10).map((i) => (
-            <li key={i.id}>
-              <Link to={`/incidents/${i.id}`} className="flex items-center gap-4 py-2 text-sm hover:bg-neutral-50">
-                <span className="inline-flex w-36 items-center gap-1.5">
-                  <span aria-hidden="true" className={`size-2 rounded-full ${STATUS_DOT[i.status]}`} />
-                  {STATUS_LABEL[i.status]}
-                </span>
-                <span className="capitalize text-neutral-500">{i.condition}</span>
-                <span className="ml-auto text-neutral-500">Started {ago(i.started_at)}</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      <h2 className="mt-8 text-sm font-medium text-neutral-500">Recent checks</h2>
-      {checks.length === 0 ? (
-        <p className="mt-2 text-sm text-neutral-500">No checks yet.</p>
-      ) : (
-        <div className="mt-2 overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <caption className="sr-only">Most recent checks, newest first</caption>
-            <thead className="text-xs text-neutral-500"><tr><th className="py-1.5 font-normal">When</th><th className="font-normal">Result</th><th className="font-normal">Detail</th><th className="text-right font-normal">Time</th></tr></thead>
-            <tbody className="divide-y divide-neutral-100">
-              {checks.slice(0, 20).map((c) => (
-                <tr key={c.id}>
-                  <td className="py-1.5 text-neutral-500" title={new Date(c.observed_at).toLocaleString()}>{ago(c.observed_at)}</td>
-                  <td className={c.outcome === 'down' ? 'text-red-700' : ''}>{c.outcome === 'up' ? 'Up' : c.outcome === 'down' ? 'Down' : 'Could not run'}</td>
-                  <td className="text-neutral-500">{describe(c)}</td>
-                  <td className="text-right tabular-nums">{c.outcome === 'unknown' ? '–' : `${c.total_ms} ms`}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      </details>
     </>
   )
 }

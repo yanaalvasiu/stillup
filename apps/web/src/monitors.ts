@@ -1,4 +1,5 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
+import { api } from './api'
 import { useAuth } from './auth'
 
 export type State = 'pending' | 'up' | 'suspect' | 'down' | 'recovering' | 'paused' | 'unknown' | 'degraded'
@@ -68,4 +69,17 @@ export function ago(iso: string) {
   if (s < 60) return `${s}s ago`
   if (s < 3600) return `${Math.round(s / 60)}m ago`
   return s < 86400 ? `${Math.round(s / 3600)}h ago` : `${Math.round(s / 86400)}d ago`
+}
+
+/** Number of alert channels, or null while unknown. Only owners and admins may read them, so others always get null. */
+export function useChannelCount() {
+  const { ws } = useWorkspace()
+  const [n, setN] = useState<number | null>(null)
+  const id = ws?.id
+  const manage = ws?.role === 'owner' || ws?.role === 'admin'
+  useEffect(() => {
+    if (!id || !manage) return
+    api<unknown[]>(`/workspaces/${id}/alert-channels`).then((c) => setN(c?.length ?? 0)).catch(() => setN(null))
+  }, [id, manage])
+  return n
 }

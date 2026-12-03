@@ -1,8 +1,9 @@
 import { useCallback, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api, ApiError } from './api'
-import { ago, usePoll, useWorkspace, type Monitor } from './monitors'
+import { ago, describe, usePoll, useChannelCount, useWorkspace, type Monitor } from './monitors'
 import StateBadge from './StateBadge'
+import { ErrorNote, Loading, btn, btnPrimary, inputClass } from './ui'
 import { STATUS_DOT, STATUS_LABEL, TRANSITION_LABEL, actorName, resolveNeedsConfirm, type IncidentDetail as Detail } from './incident'
 
 export default function IncidentDetail() {
@@ -15,6 +16,7 @@ export default function IncidentDetail() {
   const [actionError, setActionError] = useState('')
   const [comment, setComment] = useState('')
   const [busy, setBusy] = useState(false)
+  const channels = useChannelCount()
 
   const load = useCallback(async () => {
     if (!wsId || !id) return
@@ -46,8 +48,8 @@ export default function IncidentDetail() {
     }
   }
 
-  if (loadError && !incident) return <p role="alert" className="text-sm text-red-700">{loadError}</p>
-  if (!incident) return <p role="status" className="text-sm text-neutral-500">Loading…</p>
+  if (loadError && !incident) return <ErrorNote onRetry={() => void load()}>{loadError}</ErrorNote>
+  if (!incident) return <Loading />
 
   return (
     <>
@@ -62,10 +64,21 @@ export default function IncidentDetail() {
         <span aria-hidden="true" className={`size-2 rounded-full ${STATUS_DOT[incident.status]}`} />
         Incident {STATUS_LABEL[incident.status].toLowerCase()} · <span className="capitalize">{incident.condition}</span> · {incident.severity} · started {ago(incident.started_at)}
       </p>
-      {loadError && <p role="alert" className="mt-3 text-sm text-red-700">{loadError}</p>}
+      {loadError && <div className="mt-3"><ErrorNote>{loadError}</ErrorNote></div>}
+
+      {monitor && (
+        <section className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-xl border border-line px-4 py-3 text-sm">
+          <span className="min-w-0 break-all text-neutral-600">{monitor.method} {monitor.url}</span>
+          {monitor.last_check && <span className="text-neutral-600">Last check: {describe(monitor.last_check)} · {ago(monitor.last_check.observed_at)}</span>}
+          <span className="ml-auto flex flex-wrap gap-x-4">
+            <Link to={`/monitors/${monitor.id}`} className="font-medium underline underline-offset-2">Monitor</Link>
+            {channels === 0 && <Link to="/alerts" className="font-medium text-red-700 underline underline-offset-2">No alert channels: set up alerts</Link>}
+          </span>
+        </section>
+      )}
 
       {canEdit && incident.status !== 'resolved' && (
-        <section className="mt-6 rounded-xl border border-neutral-200 p-4">
+        <section className="mt-6 rounded-xl border border-line p-4">
           <label className="block text-sm font-medium" htmlFor="incident-comment">Comment (optional)</label>
           <textarea
             id="incident-comment"
@@ -73,15 +86,15 @@ export default function IncidentDetail() {
             onChange={(e) => setComment(e.target.value)}
             maxLength={1000}
             rows={2}
-            className="mt-1 block w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm"
+            className={`${inputClass} mt-1`}
           />
           <div className="mt-3 flex flex-wrap gap-2">
             {incident.status === 'open' && (
-              <button disabled={busy} onClick={() => void act('acknowledge')} className="rounded-lg border border-neutral-300 px-4 py-2 text-sm font-medium hover:bg-neutral-50 disabled:opacity-50">Acknowledge</button>
+              <button disabled={busy} onClick={() => void act('acknowledge')} className={btn}>Acknowledge</button>
             )}
-            <button disabled={busy} onClick={() => void act('resolve')} className="rounded-lg bg-neutral-900 px-4 py-2 text-sm font-medium text-white hover:bg-neutral-700 disabled:opacity-50">Resolve</button>
+            <button disabled={busy} onClick={() => void act('resolve')} className={btnPrimary}>Resolve</button>
           </div>
-          {actionError && <p role="alert" className="mt-3 text-sm text-red-700">{actionError}</p>}
+          {actionError && <div className="mt-3"><ErrorNote>{actionError}</ErrorNote></div>}
         </section>
       )}
 

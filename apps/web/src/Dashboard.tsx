@@ -2,10 +2,12 @@ import { useCallback, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from './api'
 import StateBadge from './StateBadge'
-import { ago, describe, usePoll, useWorkspace, type Monitor, type State } from './monitors'
+import { ago, describe, usePoll, useChannelCount, useWorkspace, type Monitor, type State } from './monitors'
+import { EmptyState, ErrorNote, Loading, PageHeader, SectionTitle, btnPrimary } from './ui'
+import { Check } from 'lucide-react'
 import { STATUS_DOT, STATUS_LABEL, usePagedIncidents } from './incident'
 
-export const addLink = 'rounded-lg bg-neutral-900 px-4 py-2 text-sm font-medium text-white hover:bg-neutral-700'
+export const addLink = btnPrimary
 
 type Group = 'down' | 'attention' | 'up' | 'idle' | 'paused'
 
@@ -40,6 +42,7 @@ function Stat({ label, value, tone }: { label: string; value: string; tone?: str
 
 export default function Dashboard() {
   const { ws, canEdit } = useWorkspace()
+  const channels = useChannelCount()
   const wsId = ws?.id
   const [monitors, setMonitors] = useState<Monitor[] | null>(null)
   const [error, setError] = useState('')
@@ -72,40 +75,78 @@ export default function Dashboard() {
   const count = (g: Group) => (monitors ?? []).filter((m) => GROUP[m.state] === g).length
   const grouped = GROUPS.map((g) => ({ ...g, items: (monitors ?? []).filter((m) => GROUP[m.state] === g.key) })).filter((g) => g.items.length > 0)
 
+  const down = count('down')
+  const attention = count('attention')
+  const banner =
+    !monitors || monitors.length === 0
+      ? null
+      : down > 0
+        ? { tone: 'border-red-200 bg-red-50 text-red-800', dot: 'bg-bad', text: `${down} monitor${down === 1 ? ' is' : 's are'} down` }
+        : attention > 0
+          ? { tone: 'border-amber-200 bg-amber-50 text-amber-800', dot: 'bg-warn', text: `${attention} monitor${attention === 1 ? ' needs' : 's need'} attention` }
+          : activeAll.length > 0
+            ? { tone: 'border-amber-200 bg-amber-50 text-amber-800', dot: 'bg-warn', text: `${activeAll.length} open incident${activeAll.length === 1 ? '' : 's'}` }
+          : count('up') === 0
+            ? { tone: 'border-line bg-neutral-50 text-neutral-700', dot: 'bg-neutral-300', text: 'Waiting for the first checks' }
+            : { tone: 'border-emerald-200 bg-emerald-50 text-emerald-800', dot: 'bg-ok', text: 'All monitors are up' }
+
+  const steps = [
+    { label: 'Add your first monitor', to: '/monitors/new', done: (monitors?.length ?? 0) > 0, show: canEdit },
+    { label: 'Add an alert channel so someone hears about outages', to: '/alerts', done: (channels ?? 0) > 0, show: channels !== null },
+    { label: 'Publish a monitor to your status page', to: monitors?.[0] ? `/monitors/${monitors[0].id}/edit` : '/monitors/new', done: !!monitors?.some((m) => m.published), show: canEdit },
+  ].filter((x) => x.show)
+  const todo = !!monitors && monitors.length > 0 && steps.some((x) => !x.done)
+
   return (
     <div className="space-y-8">
-      <div className="flex items-center gap-3">
-        <h1 className="text-lg font-semibold tracking-tight">Overview</h1>
-        {canEdit && monitors && monitors.length > 0 && <Link to="/monitors/new" className={`${addLink} ml-auto`}>Add monitor</Link>}
-      </div>
-      {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+      <PageHeader title="Overview">
+        {canEdit && monitors && monitors.length > 0 && <Link to="/monitors/new" className={addLink}>Add monitor</Link>}
+      </PageHeader>
+      {error && <ErrorNote onRetry={() => void load()}>{error}</ErrorNote>}
+      {!monitors && !error && <Loading />}
+
+      {banner && (
+        <div role="status" className={`flex items-center gap-2.5 rounded-xl border px-4 py-3 font-medium ${banner.tone}`}>
+          <span aria-hidden="true" className={`size-2.5 rounded-full ${banner.dot}`} />
+          {banner.text}
+        </div>
+      )}
 
       {monitors && monitors.length > 0 && (
         <section className="grid grid-cols-2 gap-3 md:grid-cols-4">
           <Stat label="Monitors" value={String(monitors.length)} />
-          <Stat label="Down" value={String(count('down'))} tone={count('down') ? 'text-red-600' : ''} />
-          <Stat label="Needs attention" value={String(count('attention'))} tone={count('attention') ? 'text-amber-600' : ''} />
+          <Stat label="Down" value={String(down)} tone={down ? 'text-red-600' : ''} />
+          <Stat label="Needs attention" value={String(attention)} tone={attention ? 'text-amber-600' : ''} />
           <Stat label="Active incidents" value={`${activeAll.length}${activeMore ? '+' : ''}`} tone={activeAll.length ? 'text-red-600' : ''} />
         </section>
       )}
 
-      {monitors?.length === 0 && (
-        <div className="rounded-xl border border-dashed border-neutral-300 px-6 py-14 text-center">
-          <h2 className="font-medium">No monitors yet</h2>
-          <p className="mx-auto mt-1 max-w-sm text-sm text-neutral-500">
-            {canEdit ? 'Add a URL and stillup checks it for you, then opens an incident if it goes down.' : 'Ask an owner, admin or editor to add one.'}
-          </p>
-          {canEdit && <Link to="/monitors/new" className={`${addLink} mt-5 inline-block`}>Add monitor</Link>}
-        </div>
+      {monitors?.length === 0 && !canEdit && <EmptyState title="No monitors yet">Ask an owner, admin or editor to add one.</EmptyState>}
+
+      {todo && (
+        <section aria-label="Getting started" className="rounded-xl border border-line p-4">
+          <h2 className="font-medium">Get set up</h2>
+          <p className="mt-0.5 text-sm text-neutral-500">Add a URL and stillup checks it for you, opens an incident if it goes down, and alerts your team.</p>
+          <ol className="mt-3 space-y-1">
+            {steps.map((x) => (
+              <li key={x.label}>
+                <Link to={x.to} className="flex items-center gap-3 rounded-lg px-2 py-2 text-sm hover:bg-neutral-50">
+                  <span aria-hidden="true" className={`grid size-5 shrink-0 place-items-center rounded-full border ${x.done ? 'border-ok bg-ok text-white' : 'border-neutral-300'}`}>
+                    {x.done && <Check className="size-3" />}
+                  </span>
+                  <span className={x.done ? 'text-neutral-500 line-through' : 'font-medium'}>{x.label}</span>
+                  <span className="sr-only">{x.done ? ' (done)' : ' (to do)'}</span>
+                </Link>
+              </li>
+            ))}
+          </ol>
+        </section>
       )}
 
       {(activeAll.length > 0 || incidentError) && (
         <section>
-          <div className="flex items-center gap-3">
-            <h2 className="text-sm font-medium text-neutral-500">Active incidents</h2>
-            <Link to="/incidents" className="ml-auto text-sm text-neutral-500 hover:text-neutral-900">All incidents</Link>
-          </div>
-          {incidentError && <p role="alert" className="mt-2 text-sm text-red-700">{incidentError}</p>}
+          <SectionTitle aside={<Link to="/incidents" className="text-neutral-500 hover:text-neutral-900">All incidents</Link>}>Active incidents</SectionTitle>
+          {incidentError && <div className="mt-2"><ErrorNote>{incidentError}</ErrorNote></div>}
           <ul className="mt-2 divide-y divide-line rounded-xl border border-line">
             {activeAll.slice(0, 5).map((i) => (
               <li key={i.id}>
@@ -126,35 +167,43 @@ export default function Dashboard() {
 
       {grouped.map((g) => (
         <section key={g.key}>
-          <h2 className="text-sm font-medium text-neutral-500">
-            {g.label} <span className="tabular-nums">· {count(g.key)}</span>
-          </h2>
+          <SectionTitle>{g.label} <span className="tabular-nums">· {count(g.key)}</span></SectionTitle>
           <ul className="mt-2 divide-y divide-line rounded-xl border border-line">
-            {g.items.map((m) => (
-              <li key={m.id}>
-                <Link to={`/monitors/${m.id}`} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 hover:bg-neutral-50">
-                  <span className="min-w-0 flex-1 basis-56">
-                    <span className="block truncate font-medium">{m.name}</span>
-                    <span className="block truncate text-sm text-neutral-500">{m.url}</span>
-                  </span>
-                  <span className="w-44"><StateBadge state={m.state} lastOutcome={m.last_check?.outcome} /></span>
-                  <span className="w-56 text-sm text-neutral-500">
-                    {m.last_check ? (
-                      <>
-                        {describe(m.last_check)}
-                        {m.last_check.outcome !== 'unknown' && <span className="tabular-nums"> · {m.last_check.total_ms} ms</span>}
-                        <span> · {ago(m.last_check.observed_at)}</span>
-                      </>
-                    ) : (
-                      'No checks yet'
-                    )}
-                  </span>
-                </Link>
-              </li>
-            ))}
+            {g.items.map((m) => {
+              const incident = activeAll.find((i) => i.monitor_id === m.id)
+              return (
+                <li key={m.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 hover:bg-neutral-50">
+                  <Link to={`/monitors/${m.id}`} className="flex min-w-0 flex-1 basis-56 flex-wrap items-center gap-x-4 gap-y-1">
+                    <span className="min-w-0 flex-1 basis-56">
+                      <span className="block truncate font-medium">{m.name}</span>
+                      <span className="block truncate text-sm text-neutral-500">{m.url}</span>
+                    </span>
+                    <span className="w-44"><StateBadge state={m.state} lastOutcome={m.last_check?.outcome} /></span>
+                    <span className="w-56 text-sm text-neutral-500">
+                      {m.last_check ? (
+                        <>
+                          {describe(m.last_check)}
+                          {m.last_check.outcome !== 'unknown' && <span className="tabular-nums"> · {m.last_check.total_ms} ms</span>}
+                          <span> · {ago(m.last_check.observed_at)}</span>
+                        </>
+                      ) : (
+                        'No checks yet'
+                      )}
+                    </span>
+                  </Link>
+                  {incident && <Link to={`/incidents/${incident.id}`} className="text-sm font-medium text-red-700 hover:underline">View incident</Link>}
+                </li>
+              )
+            })}
           </ul>
         </section>
       ))}
+
+      {monitors?.length === 0 && canEdit && (
+        <EmptyState title="No monitors yet" action={<Link to="/monitors/new" className={addLink}>Add monitor</Link>}>
+          Add a URL and stillup checks it for you, then opens an incident if it goes down.
+        </EmptyState>
+      )}
     </div>
   )
 }
