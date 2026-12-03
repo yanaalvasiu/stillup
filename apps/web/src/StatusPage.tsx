@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { api, ApiError } from './api'
+import { ago } from './monitors'
 
 export type Day = 'ok' | 'degraded' | 'down' | 'maintenance' | 'unknown'
 type DayRow = { start: string; status: Day; uptime_pct: number | null; downtime_seconds: number; latency_ms?: number | null }
@@ -129,12 +130,12 @@ function Strip({ name, days, range }: { name: string; days: DayRow[]; range: Ran
 export default function StatusPage() {
   const { workspace } = useParams()
   const [range, setRange] = useState<Range>('90d')
-  const [data, setData] = useState<{ components: Component[]; incidents: Incident[]; history: Past[] } | null>(null)
+  const [data, setData] = useState<{ last_checked_at?: string | null; components: Component[]; incidents: Incident[]; history: Past[] } | null>(null)
   const [error, setError] = useState(false)
 
   useEffect(() => {
     const load = () =>
-      api<{ components: Component[]; incidents: Incident[]; history: Past[] }>(`/status/${workspace}?range=${range}`)
+      api<{ last_checked_at?: string | null; components: Component[]; incidents: Incident[]; history: Past[] }>(`/status/${workspace}?range=${range}`)
         .then((d) => { setData(d!); setError(false) })
         .catch((e) => { if (e?.status === 404) { setData({ components: [], incidents: [], history: [] }); setError(false) } else setError(true) })
     void load()
@@ -165,7 +166,7 @@ export default function StatusPage() {
             <h2 className="text-[20px] font-semibold leading-tight tracking-tight text-neutral-900">{status.headline}</h2>
           </div>
           <p className="mt-1.5 text-sm text-neutral-500">{status.note}</p>
-          {data && <p className="text-sm text-neutral-500">Last checked just now</p>}
+          {data && <p className="text-sm text-neutral-500">{data.last_checked_at ? `Last checked ${ago(data.last_checked_at)}` : 'Not checked yet'}</p>}
         </section>
 
         {items.length > 0 && (
