@@ -1,5 +1,13 @@
 # End-to-end run
 
+**Automated:** `scripts/smoke.sh` runs steps 3 to 7 below against a running stack and plays the probe itself, so it needs no public target. CI runs it on the Compose stack.
+
+```bash
+BASE=http://localhost:8080 ./scripts/smoke.sh   # about 3 minutes: 3 failing and 2 passing checks at 30s
+```
+
+Set `APP_URL` to the address users type, port included (it is also the link base in emails, `FRONTEND_URL` overrides it). With `MAIL_MAILER=log` the mail is in the **worker** container's log: `docker compose exec worker cat storage/logs/laravel.log`. Without the worker no mail is sent. The script checks that `unknown` results change no state and open no incident.
+
 Walks the whole chain by hand: setup, monitor, probe, incident, public page, subscriber email. Run it against a Compose stack (`docker compose up -d --build`, then `php artisan migrate`), or natively with the same pieces: Postgres, Redis, the API, `queue:work`, `schedule:work` and the probe.
 
 1. **Services up.** `GET /api/v1/health/ready` is ok. The stack needs a queue worker (Compose has a `worker` service) or no mail is sent.

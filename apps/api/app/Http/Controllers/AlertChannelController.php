@@ -30,15 +30,27 @@ class AlertChannelController extends Controller
     {
         $this->actor($request, $workspace, manage: true);
         $data = $request->validate([
-            'type' => ['required', 'in:email,webhook'],
+            'type' => ['required', 'in:email,webhook,discord,telegram'],
             'name' => ['required', 'string', 'max:80'],
-            'url' => ['required_if:type,webhook', 'nullable', 'string', 'max:2048'],
+            'url' => ['required_if:type,webhook,discord', 'nullable', 'string', 'max:2048'],
+            'bot_token' => ['required_if:type,telegram', 'nullable', 'string', 'regex:/^\d+:[A-Za-z0-9_-]{20,}$/'],
+            'chat_id' => ['required_if:type,telegram', 'nullable', 'string', 'regex:/^(-?\d+|@[A-Za-z0-9_]{4,})$/'],
         ]);
 
         $config = [];
         if ($data['type'] === 'webhook') {
             $this->assertSafe($data['url']);
             $config = ['url' => $data['url'], 'secret' => 'whsec_'.Str::random(40)];
+        }
+        if ($data['type'] === 'discord') {
+            // Fixed hosts only, so there is nothing to pin or to resolve.
+            if (! preg_match('~^https://(?:discord|discordapp)\.com/api/webhooks/\d+/[A-Za-z0-9_-]+$~', $data['url'])) {
+                throw ValidationException::withMessages(['url' => ['Use a Discord webhook URL (https://discord.com/api/webhooks/...).']]);
+            }
+            $config = ['url' => $data['url']];
+        }
+        if ($data['type'] === 'telegram') {
+            $config = ['bot_token' => $data['bot_token'], 'chat_id' => $data['chat_id']];
         }
         $channel = $workspace->alertChannels()->create(['type' => $data['type'], 'name' => $data['name'], 'config' => $config]);
 
@@ -85,7 +97,8 @@ class AlertChannelController extends Controller
             'id' => $c->id,
             'type' => $c->type,
             'name' => $c->name,
-            'url' => $c->config['url'] ?? null,
+            // Discord URLs and Telegram tokens are credentials: never echoed back.
+            'url' => $c->type === 'webhook' ? ($c->config['url'] ?? null) : null,
             'created_at' => $c->created_at?->toIso8601String(),
         ];
     }
