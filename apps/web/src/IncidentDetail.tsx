@@ -55,7 +55,7 @@ export default function IncidentDetail() {
     <>
       <Link to="/incidents" className="text-sm text-neutral-500 hover:text-neutral-900">← Incidents</Link>
       <div className="mt-3 flex flex-wrap items-center gap-3">
-        <span className={`rounded-full border px-2.5 py-0.5 text-sm font-medium ${STATUS_PILL[incident.status]}`}>{STATUS_LABEL[incident.status]}</span>
+        <span className={`rounded-full border px-2 py-px text-xs font-medium ${STATUS_PILL[incident.status]}`}>{STATUS_LABEL[incident.status]}</span>
         <h1 className="text-xl font-semibold tracking-tight">
           <Link to={`/monitors/${incident.monitor_id}`} className="hover:underline">{monitor?.name ?? 'Unknown monitor'}</Link>
           <span className="font-normal text-neutral-500"> · <span className="capitalize">{incident.condition}</span></span>

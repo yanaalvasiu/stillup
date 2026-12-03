@@ -68,13 +68,13 @@ export default function Incidents() {
           {items.map((i) => (
             <li key={i.id}>
               <Link to={`/incidents/${i.id}`} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 hover:bg-neutral-50">
-                <span className={`w-28 rounded-full border px-2.5 py-0.5 text-center text-xs font-medium ${STATUS_PILL[i.status]}`}>{STATUS_LABEL[i.status]}</span>
+                <span className={`rounded-full border px-2 py-px text-[11px] font-medium leading-4 ${STATUS_PILL[i.status]}`}>{STATUS_LABEL[i.status]}</span>
                 <span className="min-w-0 flex-1 basis-48">
                   <span className="block truncate font-medium">{names[i.monitor_id] ?? 'Unknown monitor'}</span>
                   <span className="block text-sm text-neutral-500"><span className="capitalize">{i.condition}</span> · {i.severity}</span>
                 </span>
-                <span className="w-48 text-sm text-neutral-500">
-                  {i.resolved_at ? `Lasted ${lasted(i.started_at, i.resolved_at)} · ${ago(i.resolved_at)}` : `Ongoing ${lasted(i.started_at, null)} · since ${ago(i.started_at)}`}
+                <span className="text-sm text-neutral-500 sm:w-44">
+                  {i.resolved_at ? `Lasted ${lasted(i.started_at, i.resolved_at)} · ${ago(i.resolved_at)}` : `Ongoing ${lasted(i.started_at, null)}`}
                 </span>
               </Link>
             </li>
