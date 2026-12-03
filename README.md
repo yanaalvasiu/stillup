@@ -159,4 +159,4 @@ Work is tracked in [GitHub issues](https://github.com/yanaalvasiu/stillup/issues
 
 ## License
 
-Not chosen yet.
+[MIT](LICENSE)
