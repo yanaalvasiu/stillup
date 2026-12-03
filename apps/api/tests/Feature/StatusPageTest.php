@@ -167,6 +167,15 @@ class StatusPageTest extends TestCase
         $this->assertSame('24h', $this->getJson($this->url().'?range=24h')->json('data.range'));
     }
 
+    public function test_last_checked_at_is_null_until_a_monitor_is_observed_then_its_latest_time(): void
+    {
+        $m = $this->monitor();
+        $this->assertNull($this->getJson($this->url())->assertOk()->json('data.last_checked_at'));
+
+        $m->forceFill(['last_observed_at' => $this->now->subMinutes(2)])->save();
+        $this->assertSame($this->now->subMinutes(2)->utc()->toIso8601ZuluString(), $this->getJson($this->url())->json('data.last_checked_at'));
+    }
+
     public function test_unknown_range_is_rejected(): void
     {
         $this->monitor();

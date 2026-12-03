@@ -3,20 +3,22 @@ import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { api, ApiError } from './api'
 import { useWorkspace, type Monitor } from './monitors'
 
-const input = 'block w-full border-0 border-b border-neutral-500 bg-transparent px-0 py-2 text-base focus:border-neutral-900 focus:outline-none aria-invalid:border-bad'
+const input = 'block w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-900 shadow-sm placeholder:text-neutral-400 focus:border-neutral-900 focus:outline-none focus:ring-2 focus:ring-neutral-900/10 disabled:bg-neutral-50 aria-invalid:border-red-600 aria-invalid:ring-red-600/10'
 
 function Row({ name, label, hint, error, children }: { name: string; label: string; hint?: string; error?: string; children: (p: object) => React.ReactNode }) {
   const id = useId()
   const describedBy = [hint && `${id}-hint`, error && `${id}-err`].filter(Boolean).join(' ') || undefined
   return (
     <div>
-      <label htmlFor={id} className="block text-sm font-medium">{label}</label>
-      {hint && <p id={`${id}-hint`} className="text-xs text-neutral-500">{hint}</p>}
+      <label htmlFor={id} className="mb-1.5 block text-sm font-medium text-neutral-800">{label}</label>
       {children({ id, name, 'aria-invalid': !!error, 'aria-describedby': describedBy })}
-      {error && <span id={`${id}-err`} role="alert" className="mt-1 block text-xs text-red-700">{error}</span>}
+      {hint && <p id={`${id}-hint`} className="mt-1.5 text-xs text-neutral-500">{hint}</p>}
+      {error && <span id={`${id}-err`} role="alert" className="mt-1.5 block text-xs text-red-700">{error}</span>}
     </div>
   )
 }
+
+const toggle = 'flex cursor-pointer items-start gap-3 rounded-lg border border-neutral-300 p-3 has-[:checked]:border-neutral-900 has-[:checked]:bg-neutral-50'
 
 export default function MonitorForm() {
   const { id } = useParams()
@@ -80,14 +82,14 @@ export default function MonitorForm() {
   return (
     <>
       <h1 className="text-xl font-semibold tracking-tight">{editing ? 'Edit monitor' : 'Add monitor'}</h1>
-      <form ref={form} onSubmit={submit} noValidate className="mt-6 grid max-w-xl gap-5" key={m?.id ?? 'new'}>
+      <form ref={form} onSubmit={submit} noValidate className="mt-6 grid max-w-xl gap-6" key={m?.id ?? 'new'}>
         <Row name="name" label="Name" error={e('name')}>
           {(p) => <input {...p} required maxLength={120} defaultValue={m?.name} className={input} />}
         </Row>
         <Row name="url" label="URL" hint="Private and internal addresses are blocked and reported as “blocked”, not as downtime." error={e('url')}>
           {(p) => <input {...p} type="url" required inputMode="url" autoCapitalize="none" spellCheck={false} placeholder="https://example.com/health" defaultValue={m?.url} className={input} />}
         </Row>
-        <div className="grid grid-cols-2 gap-5">
+        <div className="grid grid-cols-2 gap-4">
           <Row name="method" label="Method" error={e('method')}>
             {(p) => <select {...p} defaultValue={m?.method ?? 'GET'} className={input}><option>GET</option><option>HEAD</option></select>}
           </Row>
@@ -101,7 +103,7 @@ export default function MonitorForm() {
             )}
           </Row>
         </div>
-        <div className="grid grid-cols-3 gap-5">
+        <div className="grid grid-cols-3 gap-4">
           <Row name="timeout_s" label="Timeout (s)" hint="1 to 30, under the interval" error={e('timeout_s')}>
             {(p) => <input {...p} type="number" inputMode="numeric" min={1} max={30} step={1} required defaultValue={(m?.timeout_ms ?? 10000) / 1000} className={input} />}
           </Row>
@@ -112,27 +114,29 @@ export default function MonitorForm() {
             {(p) => <input {...p} type="number" inputMode="numeric" min={100} max={599} required defaultValue={m?.status_max ?? 299} className={input} />}
           </Row>
         </div>
-        <label className="flex items-start gap-2 text-sm">
-          <input type="checkbox" name="published" defaultChecked={m?.published ?? false} className="mt-1" />
-          <span>
-            Show on the public status page
-            <span className="block text-xs text-neutral-500">Anyone with the page link sees this monitor's name and its status, but not its URL.</span>
-          </span>
-        </label>
-        <label className="flex items-start gap-2 text-sm">
-          <input type="checkbox" name="show_latency" defaultChecked={m?.show_latency ?? false} className="mt-1" />
-          <span>
-            Show response time on the public status page
-            <span className="block text-xs text-neutral-500">Only applies when shown on the page. Visitors see the average response time per bar, nothing more detailed.</span>
-          </span>
-        </label>
+        <div className="grid gap-3">
+          <label className={toggle}>
+            <input type="checkbox" name="published" defaultChecked={m?.published ?? false} className="mt-0.5 size-4 accent-neutral-900" />
+            <span className="text-sm">
+              <span className="block font-medium text-neutral-800">Show on the public status page</span>
+              <span className="block text-xs text-neutral-500">Anyone with the page link sees this monitor's name and its status, but not its URL.</span>
+            </span>
+          </label>
+          <label className={toggle}>
+            <input type="checkbox" name="show_latency" defaultChecked={m?.show_latency ?? false} className="mt-0.5 size-4 accent-neutral-900" />
+            <span className="text-sm">
+              <span className="block font-medium text-neutral-800">Show response time on the public status page</span>
+              <span className="block text-xs text-neutral-500">Only applies when shown on the page. Visitors see the average response time per bar, nothing more detailed.</span>
+            </span>
+          </label>
+        </div>
         {editing && <p className="text-xs text-neutral-500">Changing the URL, method, timeout or status range starts fresh: earlier failures no longer count.</p>}
         {message && <p role="alert" className="text-sm text-red-700">{message}</p>}
         <div className="flex gap-3">
-          <button type="submit" disabled={busy} className="rounded-lg bg-neutral-900 px-4 py-2 text-sm font-medium text-white hover:bg-neutral-700 disabled:opacity-50">
+          <button type="submit" disabled={busy} className="rounded-lg bg-neutral-900 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-neutral-700 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50">
             {editing ? 'Save changes' : 'Add monitor'}
           </button>
-          <Link to={editing ? `/monitors/${id}` : '/'} className="rounded-lg border border-neutral-300 px-4 py-2 text-sm font-medium hover:bg-neutral-50">Cancel</Link>
+          <Link to={editing ? `/monitors/${id}` : '/'} className="rounded-lg border border-neutral-300 bg-white px-4 py-2 text-sm font-medium shadow-sm hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-offset-2">Cancel</Link>
         </div>
       </form>
     </>

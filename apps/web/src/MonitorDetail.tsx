@@ -10,6 +10,8 @@ type Detail = Monitor & { availability_24h: Availability }
 type Window = { id: string; starts_at: string; ends_at: string; note: string | null }
 
 const btn = 'rounded-lg border border-neutral-300 px-3 py-1.5 text-sm font-medium hover:bg-neutral-50 disabled:opacity-50'
+const field = 'flex flex-col gap-1.5 text-sm font-medium text-neutral-800'
+const control = 'block w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm font-normal text-neutral-900 shadow-sm focus:border-neutral-900 focus:outline-none focus:ring-2 focus:ring-neutral-900/10'
 const pct = (v: number | null) => (v === null ? 'N/A' : `${v.toFixed(v === 100 ? 0 : 2)}%`)
 const hms = (s: number) => (s >= 3600 ? `${(s / 3600).toFixed(1)} h` : s >= 60 ? `${Math.round(s / 60)} min` : `${s} s`)
 
@@ -119,7 +121,7 @@ export default function MonitorDetail() {
       )}
       {canEdit && (
         <form
-          className="mt-3 flex flex-wrap items-end gap-2"
+          className="mt-3 flex flex-wrap items-end gap-3"
           onSubmit={(e) => {
             e.preventDefault()
             void act(async () => {
@@ -129,10 +131,10 @@ export default function MonitorDetail() {
             })
           }}
         >
-          <label className="text-xs text-neutral-500">Start<input required type="datetime-local" value={form.from} onChange={(e) => setForm({ ...form, from: e.target.value })} className="mt-0.5 block rounded-lg border border-neutral-300 px-2 py-1.5 text-sm text-neutral-900" /></label>
-          <label className="text-xs text-neutral-500">End<input required type="datetime-local" value={form.to} onChange={(e) => setForm({ ...form, to: e.target.value })} className="mt-0.5 block rounded-lg border border-neutral-300 px-2 py-1.5 text-sm text-neutral-900" /></label>
-          <label className="text-xs text-neutral-500">Note (private)<input maxLength={255} value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} className="mt-0.5 block rounded-lg border border-neutral-300 px-2 py-1.5 text-sm text-neutral-900" /></label>
-          <button type="submit" disabled={busy} className={btn}>Schedule</button>
+          <label className={field}>Start<input required type="datetime-local" value={form.from} onChange={(e) => setForm({ ...form, from: e.target.value })} className={control} /></label>
+          <label className={field}>End<input required type="datetime-local" value={form.to} onChange={(e) => setForm({ ...form, to: e.target.value })} className={control} /></label>
+          <label className={`${field} min-w-48 flex-1`}>Note (private)<input maxLength={255} value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} className={control} /></label>
+          <button type="submit" disabled={busy} className="rounded-lg bg-neutral-900 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-neutral-700 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50">Schedule</button>
         </form>
       )}
 

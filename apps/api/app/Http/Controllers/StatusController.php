@@ -41,6 +41,7 @@ class StatusController extends Controller
 
         return response()->json(['data' => [
             'range' => $range,
+            'last_checked_at' => $monitors->max('last_observed_at')?->utc()->toIso8601ZuluString(),
             'components' => $monitors->map(fn (Monitor $m) => $this->component($m, $now, ...self::RANGES[$range]))->all(),
             'incidents' => $incidents->map(fn (Incident $i) => [
                 'title' => $monitors->firstWhere('id', $i->monitor_id)->name.' outage',
