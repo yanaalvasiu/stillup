@@ -6,6 +6,9 @@ use App\Models\CheckRun;
 use App\Models\Incident;
 use App\Models\IncidentEvent;
 use App\Models\MaintenanceWindow;
+use App\Models\StatusSubscriber;
+use App\Notifications\StatusIncidentNotification;
+use Illuminate\Support\Facades\Notification;
 use App\Models\Monitor;
 use App\Models\MonitorCheck;
 use App\Models\MonitorStateEvent;
@@ -316,5 +319,19 @@ class StateMachineTest extends TestCase
 
         $this->report('D', 20 * 60); // after the window: counts again
         $this->assertSame('suspect', $this->state());
+    }
+
+    public function test_incident_open_and_recovery_email_confirmed_subscribers(): void
+    {
+        Notification::fake();
+        $this->m->update(['published' => true]);
+        StatusSubscriber::create(['workspace_id' => $this->m->workspace_id, 'email' => 'fan@example.com', 'confirmed_at' => now()]);
+
+        $this->feed('DDD'); // opens the incident through the real state machine
+        Notification::assertSentOnDemand(StatusIncidentNotification::class, fn ($n) => ! $n->resolved && $n->title === 'Site outage');
+
+        $this->report('U', 600);
+        $this->report('U', 660);
+        Notification::assertSentOnDemand(StatusIncidentNotification::class, fn ($n) => $n->resolved);
     }
 }

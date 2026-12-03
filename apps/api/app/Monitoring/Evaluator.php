@@ -105,7 +105,7 @@ class Evaluator
         $started = $m->first_failure_at;
         // Reuse an unresolved incident (e.g. a monitor resumed from pause while down) instead of tripping the unique index.
         if (! Incident::where('monitor_id', $m->id)->where('condition', 'down')->where('status', '<>', 'resolved')->exists()) {
-            $incident = Incident::create(['workspace_id' => $m->workspace_id, 'monitor_id' => $m->id, 'started_at' => $started]);
+            $incident = Incident::create(['workspace_id' => $m->workspace_id, 'monitor_id' => $m->id, 'condition' => 'down', 'started_at' => $started]);
             IncidentEvent::create(['incident_id' => $incident->id, 'transition' => 'opened', 'occurred_at' => $started]);
             StatusNotifier::incident($incident, false);
         }
