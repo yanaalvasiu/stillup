@@ -5,8 +5,15 @@
   --color-ok: #10b981;
   --color-warn: #f59e0b;
   --color-bad: #ef4444;
+  --color-line: #ececee;
+  --color-side: #fafafa;
 }
 
 body {
   @apply bg-white text-neutral-900 antialiased;
+}
+
+/* iOS zooms inputs under 16px */
+@media (max-width: 767px) {
+  input, select, textarea { font-size: 16px; }
 }
