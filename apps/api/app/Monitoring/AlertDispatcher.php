@@ -95,25 +95,29 @@ class AlertDispatcher
     private function sendDiscord(AlertChannel $channel, array $payload, string $event): void
     {
         // allowed_mentions empty: a monitor name must never ping @everyone.
-        $res = Http::timeout(5)->connectTimeout(3)->withoutRedirecting()
-            ->post($channel->config['url'], ['content' => Str::limit($this->chatText($payload, $event), 1900, ''), 'allowed_mentions' => ['parse' => []]]);
-        $this->check($res->status());
+        $this->check(fn () => Http::timeout(5)->connectTimeout(3)->withoutRedirecting()
+            ->post($channel->config['url'], ['content' => Str::limit($this->chatText($payload, $event), 1900, ''), 'allowed_mentions' => ['parse' => []]]));
     }
 
     private function sendTelegram(AlertChannel $channel, array $payload, string $event): void
     {
-        $res = Http::timeout(5)->connectTimeout(3)->withoutRedirecting()
+        $this->check(fn () => Http::timeout(5)->connectTimeout(3)->withoutRedirecting()
             ->post("https://api.telegram.org/bot{$channel->config['bot_token']}/sendMessage", [
                 'chat_id' => $channel->config['chat_id'],
                 'text' => Str::limit($this->chatText($payload, $event), 4000, ''),
                 'disable_web_page_preview' => true,
-            ]);
-        $this->check($res->status());
+            ]));
     }
 
     /** 429 and 5xx are worth retrying; any other non-2xx will not get better. */
-    private function check(int $status): void
+    private function check(\Closure $send): void
     {
+        try {
+            $status = $send()->status();
+        } catch (\Illuminate\Http\Client\ConnectionException) {
+            // The library's message embeds the request URL, which holds the Discord token or Telegram bot token. last_error is stored.
+            throw new \RuntimeException('Could not reach the receiver.');
+        }
         if ($status === 429 || $status >= 500) {
             throw new \RuntimeException("Receiver returned {$status}.");
         }

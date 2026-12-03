@@ -234,4 +234,17 @@ class AlertOutboxTest extends TestCase
 
         $this->actingAs($owner)->postJson("{$url}/{$d}/test")->assertStatus(422);
     }
+
+    public function test_connection_failure_does_not_store_the_credential_in_last_error(): void
+    {
+        $channel = AlertChannel::create(['workspace_id' => $this->ws->id, 'type' => 'telegram', 'name' => 'T', 'config' => ['bot_token' => '123456:SECRETtokenSECRETtoken12', 'chat_id' => '1']]);
+        Http::fake(fn () => throw new \Illuminate\Http\Client\ConnectionException('cURL error 28 for https://api.telegram.org/bot123456:SECRETtokenSECRETtoken12/sendMessage'));
+        $row = AlertDelivery::create(['dedupe_key' => 'k', 'incident_id' => $this->incident()->id, 'channel_id' => $channel->id, 'event' => 'opened', 'payload' => ['incident' => ['id' => 'i', 'monitor' => 'M', 'status' => 'open', 'started_at' => 'now']], 'next_attempt_at' => now()->subMinute()]);
+
+        app(\App\Monitoring\AlertDispatcher::class)->run(\Carbon\CarbonImmutable::now());
+
+        $err = $row->fresh()->last_error;
+        $this->assertNotNull($err);
+        $this->assertStringNotContainsString('SECRET', $err);
+    }
 }
