@@ -4,8 +4,8 @@ namespace App\Monitoring;
 
 use App\Models\CheckRun;
 use App\Models\Incident;
-use App\Models\MaintenanceWindow;
 use App\Models\IncidentEvent;
+use App\Models\MaintenanceWindow;
 use App\Models\Monitor;
 use App\Models\MonitorCheck;
 use App\Models\MonitorStateEvent;
@@ -108,6 +108,7 @@ class Evaluator
             $incident = Incident::create(['workspace_id' => $m->workspace_id, 'monitor_id' => $m->id, 'condition' => 'down', 'started_at' => $started]);
             IncidentEvent::create(['incident_id' => $incident->id, 'transition' => 'opened', 'occurred_at' => $started]);
             StatusNotifier::incident($incident, false);
+            AlertOutbox::enqueue($incident, 'opened', $m, CarbonImmutable::now());
         }
         $this->move($m, 'down', $started, 'failure threshold reached', $run);
     }
@@ -120,6 +121,7 @@ class Evaluator
         if ($incident) {
             IncidentEvent::create(['incident_id' => $incident->id, 'transition' => 'resolved', 'occurred_at' => $effective]);
             StatusNotifier::incident($incident, true);
+            AlertOutbox::enqueue($incident, 'resolved', $m, CarbonImmutable::now());
         }
         $this->move($m, 'up', $effective, 'recovery threshold reached', $run);
     }

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AlertChannelController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\HealthController;
 use App\Http\Controllers\IncidentController;
@@ -65,6 +66,13 @@ Route::prefix('v1')->group(function () {
             Route::get('/', [IncidentController::class, 'index']);
             Route::post('{incident}/acknowledge', [IncidentController::class, 'acknowledge']);
             Route::post('{incident}/resolve', [IncidentController::class, 'resolve']);
+        });
+
+        Route::scopeBindings()->prefix('workspaces/{workspace}/alert-channels')->group(function () {
+            Route::get('/', [AlertChannelController::class, 'index']);
+            Route::post('/', [AlertChannelController::class, 'store']);
+            Route::delete('{alertChannel}', [AlertChannelController::class, 'destroy']);
+            Route::post('{alertChannel}/test', [AlertChannelController::class, 'test'])->middleware('throttle:10,1');
         });
 
         Route::scopeBindings()->prefix('workspaces/{workspace}/members')->group(function () {

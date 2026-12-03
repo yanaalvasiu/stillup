@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { api, ApiError } from './api'
 import { useAuth } from './auth'
+import AlertChannels from './AlertChannels'
 
 type Member = { id: string; role: string; user: { id: string; name: string; email: string } }
 type Invite = { id: string; email: string; role: string; expires_at: string }
@@ -101,6 +102,8 @@ export default function Team() {
           </ul>
         </>
       )}
+
+      {canManage && <AlertChannels workspaceId={ws.id} />}
     </>
   )
 }

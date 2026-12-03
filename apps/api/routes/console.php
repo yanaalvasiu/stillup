@@ -14,6 +14,9 @@ Artisan::command('inspire', function () {
 // Run with `php artisan schedule:work`. The 1-minute overlap lock expiry bounds a crashed run.
 Schedule::call(fn () => app(Scheduler::class)->tick())->name('monitors.tick')->everySecond()->withoutOverlapping(1);
 
+// Drains the alert outbox. Backgrounded so slow webhooks cannot delay monitors.tick; the lock outlives one batch.
+Schedule::command('alerts:deliver')->name('alerts.deliver')->everySecond()->withoutOverlapping(2)->runInBackground();
+
 // Also runnable by hand to backfill. A command, not a closure, so it can run in the background without stalling monitors.tick.
 Artisan::command('rollups:run', function () {
     $now = CarbonImmutable::now();

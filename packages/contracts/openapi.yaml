@@ -325,6 +325,85 @@ paths:
           content:
             application/json:
               example: { message: A workspace must keep at least one owner. }
+  /workspaces/{workspace}/alert-channels:
+    parameters:
+      - { name: workspace, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [Alerts]
+      summary: List alert channels
+      description: Auth required. Owner or admin. Non-members get 404; members below admin get 403. Secrets are never returned here.
+      security: [{ session: [] }, { bearer: [] }]
+      responses:
+        '200':
+          description: Channels, oldest first.
+          content:
+            application/json:
+              example: { data: [{ id: 01JCHN, type: webhook, name: Ops hook, url: 'https://hooks.example.com/stillup', created_at: '2026-01-01T00:00:00Z' }] }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Alerts]
+      summary: Add an alert channel
+      description: 'Auth required. Owner or admin. `email` sends to every workspace member. `webhook` posts a signed JSON body to a public https URL; the signing secret is returned once here. A webhook URL that resolves to a private, loopback, link-local or reserved address is rejected.'
+      security: [{ session: [] }, { bearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example: { type: webhook, name: Ops hook, url: 'https://hooks.example.com/stillup' }
+      responses:
+        '201':
+          description: Created. `secret` is shown only in this response. Verify webhooks with `X-Stillup-Signature` = `sha256=` HMAC-SHA256 of `{X-Stillup-Timestamp}.{body}`.
+          content:
+            application/json:
+              example: { data: { id: 01JCHN, type: webhook, name: Ops hook, url: 'https://hooks.example.com/stillup', created_at: '2026-01-01T00:00:00Z', secret: whsec_example } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422':
+          description: Invalid input, or the webhook URL is not a public https address.
+          content:
+            application/json:
+              example: { message: Webhook host resolves to a non-public address., errors: { url: [Webhook host resolves to a non-public address.] } }
+  /workspaces/{workspace}/alert-channels/{alertChannel}:
+    parameters:
+      - { name: workspace, in: path, required: true, schema: { type: string } }
+      - { name: alertChannel, in: path, required: true, schema: { type: string } }
+    delete:
+      tags: [Alerts]
+      summary: Remove an alert channel
+      description: Auth required. Owner or admin. Pending deliveries to it are dropped.
+      security: [{ session: [] }, { bearer: [] }]
+      responses:
+        '204': { description: Removed. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /workspaces/{workspace}/alert-channels/{alertChannel}/test:
+    parameters:
+      - { name: workspace, in: path, required: true, schema: { type: string } }
+      - { name: alertChannel, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [Alerts]
+      summary: Send a test message
+      description: 'Auth required. Owner or admin. Sends one message now, outside the outbox. Returns only success or a generic failure, never the receiver''s response. Rate limited to 10 per minute.'
+      security: [{ session: [] }, { bearer: [] }]
+      responses:
+        '200':
+          description: Delivered.
+          content:
+            application/json:
+              example: { data: { delivered: true } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422':
+          description: Delivery failed.
+          content:
+            application/json:
+              example: { message: Test delivery failed. }
+        '429': { $ref: '#/components/responses/TooMany' }
   /workspaces/{workspace}/monitors:
     parameters:
       - { name: workspace, in: path, required: true, schema: { type: string } }
