@@ -7,6 +7,8 @@ x-api: &api
     APP_DEBUG: "false"
     APP_KEY: ${APP_KEY:?set APP_KEY in .env}
     APP_URL: ${APP_URL:-http://localhost}
+    # Origin of the web app: the links in emails and the CORS allow-list. Same as APP_URL behind the bundled proxy.
+    FRONTEND_URL: ${FRONTEND_URL:-${APP_URL:-http://localhost}}
     DB_CONNECTION: pgsql
     DB_HOST: postgres
     DB_DATABASE: stillup
@@ -23,6 +25,7 @@ x-api: &api
     MAIL_USERNAME: ${MAIL_USERNAME:-}
     MAIL_PASSWORD: ${MAIL_PASSWORD:-}
     MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-stillup@localhost}
+    MAIL_FROM_NAME: ${MAIL_FROM_NAME:-stillup}
     SANCTUM_STATEFUL_DOMAINS: ${SANCTUM_STATEFUL_DOMAINS:-localhost}
   depends_on:
     postgres: { condition: service_healthy }
@@ -58,7 +61,8 @@ services:
     <<: *api
     command: [php, artisan, schedule:work]
 
-  # Sends the queued mail (status subscriptions, incident emails).
+  # Sends the queued mail (status subscriptions, incident emails) and alerts. With MAIL_MAILER=log the mail lands in this
+  # container's storage/logs/laravel.log, not the api's.
   worker:
     <<: *api
     command: [php, artisan, queue:work, --tries=3, --max-time=3600]
