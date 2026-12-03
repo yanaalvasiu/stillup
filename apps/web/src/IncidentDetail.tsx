@@ -79,7 +79,7 @@ export default function IncidentDetail() {
       {loadError && <div className="mt-3"><ErrorNote>{loadError}</ErrorNote></div>}
 
       {monitor && (
-        <section className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-xl border border-line px-4 py-3 text-sm">
+        <section className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-2xl border border-line bg-white shadow-card px-4 py-3 text-sm">
           <StateBadge state={monitor.state} lastOutcome={monitor.last_check?.outcome} />
           <span className="min-w-0 break-all text-neutral-600">{monitor.method} {monitor.url}</span>
           {monitor.last_check && <span className="text-neutral-600">Last check: {describe(monitor.last_check)} · {ago(monitor.last_check.observed_at)}</span>}
@@ -91,7 +91,7 @@ export default function IncidentDetail() {
       )}
 
       {canEdit && incident.status !== 'resolved' && (
-        <section className="mt-6 rounded-xl border border-line p-4">
+        <section className="mt-6 rounded-2xl border border-line bg-white shadow-card p-4">
           <p className="text-sm text-neutral-600">{STATUS_HINT[incident.status]}</p>
           <label className="mt-3 block text-sm font-medium" htmlFor="incident-comment">Add a note to the timeline (optional)</label>
           <textarea
@@ -112,7 +112,7 @@ export default function IncidentDetail() {
         </section>
       )}
 
-      <section className="mt-6 rounded-xl border border-line p-4">
+      <section className="mt-6 rounded-2xl border border-line bg-white shadow-card p-4">
       <h2 className="text-sm font-medium text-neutral-500">Timeline</h2>
       <ol className="ml-1 mt-4 space-y-5 border-l border-neutral-200 pl-5">
         {incident.events.map((e, n) => (

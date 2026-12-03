@@ -12,7 +12,7 @@ type Window = { id: string; starts_at: string; ends_at: string; note: string | n
 
 const btn = btnBase
 const field = 'flex flex-col gap-1.5 text-sm font-medium text-neutral-800'
-const control = 'block w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm font-normal text-neutral-900 shadow-sm focus:border-neutral-900 focus:outline-none focus:ring-2 focus:ring-neutral-900/10'
+const control = 'block w-full rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm font-normal text-neutral-900 shadow-sm focus:border-neutral-900 focus:outline-none focus:ring-2 focus:ring-neutral-900/10'
 const pct = (v: number | null) => (v === null ? 'N/A' : `${v.toFixed(v === 100 ? 0 : 2)}%`)
 const hms = (s: number) => (s >= 3600 ? `${(s / 3600).toFixed(1)} h` : s >= 60 ? `${Math.round(s / 60)} min` : `${s} s`)
 
@@ -90,7 +90,7 @@ export default function MonitorDetail() {
       {error && <div className="mt-3"><ErrorNote>{error}</ErrorNote></div>}
 
       {(m.state === 'down' || active) && (
-        <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+        <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
           <span className="font-medium">{m.state === 'down' ? 'This monitor is down.' : 'An incident is still open.'}</span>
           {m.last_check && <span>{describe(m.last_check)}</span>}
           <span className="ml-auto flex flex-wrap gap-x-4">
@@ -152,7 +152,7 @@ export default function MonitorDetail() {
           </table>
         </div>
       )}
-      <details className="mt-8 rounded-xl border border-line p-4">
+      <details className="mt-8 rounded-2xl border border-line bg-white shadow-card p-4">
         <summary className="cursor-pointer text-sm font-medium text-neutral-700">Maintenance{windows.length > 0 && ` · ${windows.length}`}</summary>
       <p className="mt-1 text-xs text-neutral-500">Time in a window is left out of uptime and downtime. It must start now or later and last at most 7 days.</p>
       {windows.length === 0 ? (

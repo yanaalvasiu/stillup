@@ -45,7 +45,7 @@ function SidebarBody({ workspaceId, workspaceName, email, openIncidents, onNavig
       <nav className="flex-1 overflow-y-auto px-3 py-3">
         {items.map(({ to, label, icon: Icon, end, external, badge }) =>
           external ? (
-            <a key={to} href={to} target="_blank" rel="noreferrer" className="flex h-10 items-center gap-3 rounded-md px-2 hover:bg-zinc-100 md:h-9">
+            <a key={to} href={to} target="_blank" rel="noreferrer" className="flex h-10 items-center gap-3 rounded-xl px-2.5 hover:bg-zinc-100 md:h-9">
               <Icon className="size-4 text-zinc-600" />
               {label}
               <ExternalLink className="ml-auto size-3.5 text-zinc-400" aria-label="opens in a new tab" />
@@ -57,7 +57,7 @@ function SidebarBody({ workspaceId, workspaceName, email, openIncidents, onNavig
               end={end}
               onClick={onNavigate}
               className={({ isActive }) =>
-                `flex h-10 items-center gap-3 rounded-md px-2 md:h-9 ${isActive ? 'bg-zinc-200/60 font-medium' : 'hover:bg-zinc-100'}`
+                `flex h-10 items-center gap-3 rounded-xl px-2.5 md:h-9 ${isActive ? 'bg-neutral-900 font-medium text-white [&_svg]:text-white' : 'hover:bg-zinc-100'}`
               }
             >
               <Icon className="size-4 text-zinc-600" />
@@ -69,7 +69,7 @@ function SidebarBody({ workspaceId, workspaceName, email, openIncidents, onNavig
       </nav>
       <div className="border-t border-line p-3">
         <p className="truncate px-2 text-xs text-zinc-500">{email}</p>
-        <button onClick={onSignOut} className="mt-1 flex h-10 w-full items-center gap-3 rounded-md px-2 text-zinc-700 hover:bg-zinc-100 md:h-9">
+        <button onClick={onSignOut} className="mt-1 flex h-10 w-full items-center gap-3 rounded-xl px-2.5 text-zinc-700 hover:bg-zinc-100 md:h-9">
           <LogOut className="size-4" /> Sign out
         </button>
       </div>
@@ -136,7 +136,7 @@ export default function Shell() {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-10 flex h-14 items-center gap-3 border-b border-line bg-white px-4 md:hidden">
+        <header className="sticky top-0 z-10 flex h-14 items-center gap-3 border-b border-line bg-white/90 px-4 backdrop-blur md:hidden">
           <button
             onClick={() => setMenuOpen(true)}
             aria-label="Open menu"

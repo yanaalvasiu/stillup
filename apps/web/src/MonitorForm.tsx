@@ -19,7 +19,7 @@ function Row({ name, label, hint, error, children }: { name: string; label: stri
   )
 }
 
-const toggle = 'flex cursor-pointer items-start gap-3 rounded-lg border border-neutral-300 p-3 has-[:checked]:border-neutral-900 has-[:checked]:bg-neutral-50'
+const toggle = 'flex cursor-pointer items-start gap-3 rounded-xl border border-neutral-300 p-3 has-[:checked]:border-neutral-900 has-[:checked]:bg-neutral-50'
 
 export default function MonitorForm() {
   const { id } = useParams()
@@ -84,7 +84,7 @@ export default function MonitorForm() {
     <>
       <PageHeader title={editing ? 'Edit monitor' : 'Add monitor'} />
       <form ref={form} onSubmit={submit} noValidate className="mt-6 grid max-w-2xl gap-6" key={m?.id ?? 'new'}>
-        <fieldset className="grid gap-4 rounded-xl border border-line p-4 sm:p-5"><legend className="px-1 text-sm font-semibold">Target</legend><p className="-mt-1 text-xs text-neutral-500">What to check.</p>
+        <fieldset className="grid gap-4 rounded-2xl border border-line bg-white shadow-card p-4 sm:p-5"><legend className="px-1 text-sm font-semibold">Target</legend><p className="-mt-1 text-xs text-neutral-500">What to check.</p>
         <Row name="name" label="Name" error={e('name')}>
           {(p) => <input {...p} required maxLength={120} defaultValue={m?.name} className={input} />}
         </Row>
@@ -92,7 +92,7 @@ export default function MonitorForm() {
           {(p) => <input {...p} type="url" required inputMode="url" autoCapitalize="none" spellCheck={false} placeholder="https://example.com/health" defaultValue={m?.url} className={input} />}
         </Row>
         </fieldset>
-        <fieldset className="grid gap-4 rounded-xl border border-line p-4 sm:p-5"><legend className="px-1 text-sm font-semibold">Schedule</legend><p className="-mt-1 text-xs text-neutral-500">How often, and what counts as up.</p>
+        <fieldset className="grid gap-4 rounded-2xl border border-line bg-white shadow-card p-4 sm:p-5"><legend className="px-1 text-sm font-semibold">Schedule</legend><p className="-mt-1 text-xs text-neutral-500">How often, and what counts as up.</p>
         <div className="grid gap-4 sm:grid-cols-2">
           <Row name="method" label="Method" error={e('method')}>
             {(p) => <select {...p} defaultValue={m?.method ?? 'GET'} className={input}><option>GET</option><option>HEAD</option></select>}
@@ -119,7 +119,7 @@ export default function MonitorForm() {
           </Row>
         </div>
         </fieldset>
-        <fieldset className="grid gap-4 rounded-xl border border-line p-4 sm:p-5"><legend className="px-1 text-sm font-semibold">Status page</legend><p className="-mt-1 text-xs text-neutral-500">Choose what visitors of your public page see.</p>
+        <fieldset className="grid gap-4 rounded-2xl border border-line bg-white shadow-card p-4 sm:p-5"><legend className="px-1 text-sm font-semibold">Status page</legend><p className="-mt-1 text-xs text-neutral-500">Choose what visitors of your public page see.</p>
         <div className="grid gap-3">
           <label className={toggle}>
             <input type="checkbox" name="published" defaultChecked={m?.published ?? false} className="mt-0.5 size-4 accent-neutral-900" />

@@ -33,7 +33,7 @@ const GROUPS: { key: Group; label: string }[] = [
 
 function Stat({ label, value, tone }: { label: string; value: string; tone?: string }) {
   return (
-    <div className="rounded-xl border border-line p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+    <div className="rounded-2xl border border-line bg-white shadow-card p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
       <p className="text-xs font-medium text-neutral-500">{label}</p>
       <p className={`mt-1 text-xl font-semibold tracking-tight tabular-nums ${tone ?? ''}`}>{value}</p>
     </div>
@@ -142,7 +142,7 @@ export default function Dashboard() {
       {!monitors && !error && <Loading />}
 
       {banner && (
-        <div role="status" className={`flex items-center gap-2.5 rounded-xl border px-4 py-3 font-medium ${banner.tone}`}>
+        <div role="status" className={`flex items-center gap-2.5 rounded-2xl border px-4 py-3 font-medium ${banner.tone}`}>
           <span aria-hidden="true" className={`size-2.5 rounded-full ${banner.dot}`} />
           {banner.text}
         </div>
@@ -160,7 +160,7 @@ export default function Dashboard() {
       {monitors?.length === 0 && !canEdit && <EmptyState title="No monitors yet">Ask an owner, admin or editor to add one.</EmptyState>}
 
       {todo && (
-        <section aria-label="Getting started" className="rounded-xl border border-line p-4">
+        <section aria-label="Getting started" className="rounded-2xl border border-line bg-white shadow-card p-4">
           <h2 className="font-medium">Get set up</h2>
           <p className="mt-0.5 text-sm text-neutral-500">Add a URL and stillup checks it for you, opens an incident if it goes down, and alerts your team.</p>
           <ol className="mt-3 space-y-1">
@@ -183,7 +183,7 @@ export default function Dashboard() {
         <section>
           <SectionTitle aside={<Link to="/incidents" className="text-neutral-500 hover:text-neutral-900">All incidents</Link>}>Active incidents</SectionTitle>
           {incidentError && <div className="mt-2"><ErrorNote>{incidentError}</ErrorNote></div>}
-          <ul className="mt-2 divide-y divide-line rounded-xl border border-line">
+          <ul className="mt-2 divide-y divide-line rounded-2xl border border-line bg-white shadow-card">
             {activeAll.slice(0, 5).map((i) => (
               <li key={i.id}>
                 <Link to={`/incidents/${i.id}`} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2.5 text-sm hover:bg-neutral-50">
@@ -204,7 +204,7 @@ export default function Dashboard() {
       {grouped.map((g) => (
         <section key={g.key}>
           <SectionTitle>{g.label} <span className="tabular-nums">· {count(g.key)}</span></SectionTitle>
-          <ul className="mt-2 divide-y divide-line rounded-xl border border-line">
+          <ul className="mt-2 divide-y divide-line rounded-2xl border border-line bg-white shadow-card">
             {g.items.map((m) => (
               <Row key={m.id} m={m} incident={activeAll.find((i) => i.monitor_id === m.id)} />
             ))}

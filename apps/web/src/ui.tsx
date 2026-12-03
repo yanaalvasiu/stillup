@@ -14,11 +14,11 @@ export function AuthLayout({ title, subtitle, children }: { title: string; subti
 
 /** Shared control styles; the same look as the monitor form. */
 export const inputClass =
-  'block w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-900 shadow-sm placeholder:text-neutral-400 focus:border-neutral-900 focus:outline-none focus:ring-2 focus:ring-neutral-900/10 disabled:bg-neutral-50 aria-invalid:border-red-600 aria-invalid:ring-red-600/10'
+  'block w-full rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-900 shadow-sm placeholder:text-neutral-400 focus:border-neutral-900 focus:outline-none focus:ring-2 focus:ring-neutral-900/10 disabled:bg-neutral-50 aria-invalid:border-red-600 aria-invalid:ring-red-600/10'
 export const btn =
-  'inline-flex items-center justify-center gap-1.5 rounded-lg border border-neutral-300 bg-white px-3 py-1.5 text-sm font-medium shadow-sm hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50'
+  'inline-flex items-center justify-center gap-1.5 rounded-xl border border-neutral-300 bg-white px-3 py-1.5 text-sm font-medium shadow-sm hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50'
 export const btnPrimary =
-  'inline-flex items-center justify-center gap-1.5 rounded-lg bg-neutral-900 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-neutral-700 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50'
+  'inline-flex items-center justify-center gap-1.5 rounded-xl bg-neutral-900 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-neutral-700 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50'
 
 /** Labelled input with an inline error. */
 export function Field({ label, error, ...props }: { label: string; error?: string } & InputHTMLAttributes<HTMLInputElement>) {
@@ -52,7 +52,7 @@ export function SectionTitle({ children, aside }: { children: ReactNode; aside?:
 
 export function EmptyState({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) {
   return (
-    <div className="rounded-xl border border-dashed border-neutral-300 px-6 py-12 text-center">
+    <div className="rounded-2xl border border-dashed border-neutral-300 bg-white px-6 py-12 text-center">
       <h2 className="font-medium">{title}</h2>
       {children && <p className="mx-auto mt-1 max-w-sm text-sm text-neutral-500">{children}</p>}
       {action && <div className="mt-5">{action}</div>}
@@ -60,10 +60,13 @@ export function EmptyState({ title, children, action }: { title: string; childre
   )
 }
 
+/** Tinted pill used for statuses and roles, as on the status page. */
+export const pill = 'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium'
+
 export function Loading() {
   return (
     <div role="status" aria-label="Loading" className="space-y-3">
-      {[0, 1, 2].map((n) => <div key={n} className="h-14 animate-pulse rounded-xl bg-neutral-100" />)}
+      {[0, 1, 2].map((n) => <div key={n} className="h-14 animate-pulse rounded-2xl bg-neutral-100" />)}
     </div>
   )
 }

@@ -108,7 +108,7 @@ function Channels({ workspaceId }: { workspaceId: string }) {
         <div className="mt-6"><EmptyState title="No alert channels yet">Without a channel nobody is notified when a monitor goes down. Add one below; email goes to every member.</EmptyState></div>
       )}
       {channels && channels.length > 0 && (
-        <ul className="mt-6 divide-y divide-line rounded-xl border border-line text-sm">
+        <ul className="mt-6 divide-y divide-line rounded-2xl border border-line bg-white shadow-card text-sm">
           {channels.map((c) => (
             <li key={c.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
               <span className="min-w-0 flex-1 basis-48">
@@ -124,7 +124,7 @@ function Channels({ workspaceId }: { workspaceId: string }) {
         </ul>
       )}
 
-      <form onSubmit={add} className="mt-8 grid max-w-xl gap-4 rounded-xl border border-line p-4">
+      <form onSubmit={add} className="mt-8 grid max-w-xl gap-4 rounded-2xl border border-line bg-white shadow-card p-4">
         <h2 className="text-sm font-medium">Add a channel</h2>
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="text-sm font-medium text-neutral-800">
