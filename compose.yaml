@@ -58,6 +58,11 @@ services:
     <<: *api
     command: [php, artisan, schedule:work]
 
+  # Sends the queued mail (status subscriptions, incident emails).
+  worker:
+    <<: *api
+    command: [php, artisan, queue:work, --tries=3, --max-time=3600]
+
   proxy:
     build: { context: ., dockerfile: infra/proxy.Dockerfile }
     restart: unless-stopped
