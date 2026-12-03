@@ -212,4 +212,26 @@ class AlertOutboxTest extends TestCase
         $this->assertStringStartsWith('whsec_', $created->json('data.secret'));
         $this->actingAs($admin)->getJson($url)->assertOk()->assertJsonMissingPath('data.0.secret');
     }
+
+    public function test_discord_and_telegram_channels_validate_deliver_and_hide_credentials(): void
+    {
+        $owner = $this->user(Role::Owner);
+        $url = "/api/v1/workspaces/{$this->ws->id}/alert-channels";
+        $hook = 'https://discord.com/api/webhooks/123456/abc_DEF-ghi';
+
+        $this->actingAs($owner)->postJson($url, ['type' => 'discord', 'name' => 'D', 'url' => 'https://evil.example/api/webhooks/1/x'])->assertStatus(422);
+        $this->actingAs($owner)->postJson($url, ['type' => 'telegram', 'name' => 'T', 'bot_token' => 'nope', 'chat_id' => '1'])->assertStatus(422);
+
+        $d = $this->actingAs($owner)->postJson($url, ['type' => 'discord', 'name' => 'D', 'url' => $hook])->assertCreated()->assertJsonPath('data.url', null)->json('data.id');
+        $t = $this->actingAs($owner)->postJson($url, ['type' => 'telegram', 'name' => 'T', 'bot_token' => '123456:ABCdef_ghijklmnopqrstuvwxyz', 'chat_id' => '-1001'])->assertCreated()->json('data.id');
+        $this->assertStringNotContainsString('ABCdef', $this->actingAs($owner)->getJson($url)->getContent());
+
+        Http::fake(['discord.com/*' => Http::sequence()->push('', 204)->push('', 404), 'api.telegram.org/*' => Http::response(['ok' => true])]);
+        $this->actingAs($owner)->postJson("{$url}/{$d}/test")->assertOk();
+        $this->actingAs($owner)->postJson("{$url}/{$t}/test")->assertOk();
+        Http::assertSent(fn ($r) => str_contains($r->url(), 'api.telegram.org/bot123456:') && $r['chat_id'] === '-1001' && str_contains($r['text'], 'Test alert'));
+        Http::assertSent(fn ($r) => $r->url() === $hook && $r['allowed_mentions'] === ['parse' => []]);
+
+        $this->actingAs($owner)->postJson("{$url}/{$d}/test")->assertStatus(422);
+    }
 }

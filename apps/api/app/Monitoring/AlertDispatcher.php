@@ -67,9 +67,59 @@ class AlertDispatcher
     /** Sends one message. Throws on failure; the caller decides whether to retry. */
     public function send(AlertChannel $channel, array $payload, int|string $deliveryId, string $event): void
     {
-        $channel->type === 'email'
-            ? $this->sendEmail($channel, $payload, $event)
-            : $this->sendWebhook($channel, $payload, $deliveryId, $event);
+        match ($channel->type) {
+            'email' => $this->sendEmail($channel, $payload, $event),
+            'discord' => $this->sendDiscord($channel, $payload, $event),
+            'telegram' => $this->sendTelegram($channel, $payload, $event),
+            default => $this->sendWebhook($channel, $payload, $deliveryId, $event),
+        };
+    }
+
+    private function subject(array $payload, string $event): string
+    {
+        $title = $payload['incident']['monitor'];
+
+        return match ($event) {
+            'opened' => "Down: {$title}",
+            'acknowledged' => "Acknowledged: {$title}",
+            'test' => "Test alert: {$title}",
+            default => "Resolved: {$title}",
+        };
+    }
+
+    private function chatText(array $payload, string $event): string
+    {
+        return $this->subject($payload, $event)."\nIncident {$payload['incident']['id']} is {$payload['incident']['status']}.\nStarted: {$payload['incident']['started_at']}";
+    }
+
+    private function sendDiscord(AlertChannel $channel, array $payload, string $event): void
+    {
+        // allowed_mentions empty: a monitor name must never ping @everyone.
+        $res = Http::timeout(5)->connectTimeout(3)->withoutRedirecting()
+            ->post($channel->config['url'], ['content' => Str::limit($this->chatText($payload, $event), 1900, ''), 'allowed_mentions' => ['parse' => []]]);
+        $this->check($res->status());
+    }
+
+    private function sendTelegram(AlertChannel $channel, array $payload, string $event): void
+    {
+        $res = Http::timeout(5)->connectTimeout(3)->withoutRedirecting()
+            ->post("https://api.telegram.org/bot{$channel->config['bot_token']}/sendMessage", [
+                'chat_id' => $channel->config['chat_id'],
+                'text' => Str::limit($this->chatText($payload, $event), 4000, ''),
+                'disable_web_page_preview' => true,
+            ]);
+        $this->check($res->status());
+    }
+
+    /** 429 and 5xx are worth retrying; any other non-2xx will not get better. */
+    private function check(int $status): void
+    {
+        if ($status === 429 || $status >= 500) {
+            throw new \RuntimeException("Receiver returned {$status}.");
+        }
+        if ($status < 200 || $status >= 300) {
+            throw new PermanentDeliveryFailure("Receiver returned {$status}.");
+        }
     }
 
     private function sendEmail(AlertChannel $channel, array $payload, string $event): void
@@ -79,13 +129,7 @@ class AlertDispatcher
         if ($emails === []) {
             throw new PermanentDeliveryFailure('No recipients.');
         }
-        $title = $payload['incident']['monitor'];
-        $subject = match ($event) {
-            'opened' => "Down: {$title}",
-            'acknowledged' => "Acknowledged: {$title}",
-            'test' => "Test alert: {$title}",
-            default => "Resolved: {$title}",
-        };
+        $subject = $this->subject($payload, $event);
         $body = "{$subject}\n\nIncident {$payload['incident']['id']} is {$payload['incident']['status']}.\nStarted: {$payload['incident']['started_at']}\n";
         Mail::to($emails)->send(new AlertMail($subject, $body));
     }

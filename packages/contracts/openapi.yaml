@@ -345,13 +345,16 @@ paths:
     post:
       tags: [Alerts]
       summary: Add an alert channel
-      description: 'Auth required. Owner or admin. `email` sends to every workspace member. `webhook` posts a signed JSON body to a public https URL; the signing secret is returned once here. A webhook URL that resolves to a private, loopback, link-local or reserved address is rejected.'
+      description: 'Auth required. Owner or admin. `email` sends to every workspace member. `webhook` posts a signed JSON body to a public https URL; the signing secret is returned once here. A webhook URL that resolves to a private, loopback, link-local or reserved address is rejected. `discord` takes `url`, a Discord webhook URL (`https://discord.com/api/webhooks/...`). `telegram` takes `bot_token` and `chat_id` (a number, or `@channelname`). Discord URLs and Telegram tokens are credentials: they are never returned, and `url` is null for those types.'
       security: [{ session: [] }, { bearer: [] }]
       requestBody:
         required: true
         content:
           application/json:
             example: { type: webhook, name: Ops hook, url: 'https://hooks.example.com/stillup' }
+            examples:
+              discord: { value: { type: discord, name: Ops Discord, url: 'https://discord.com/api/webhooks/123/abc' } }
+              telegram: { value: { type: telegram, name: Ops Telegram, bot_token: '123456:ABC-your-token', chat_id: '-1001234567890' } }
       responses:
         '201':
           description: Created. `secret` is shown only in this response. Verify webhooks with `X-Stillup-Signature` = `sha256=` HMAC-SHA256 of `{X-Stillup-Timestamp}.{body}`.

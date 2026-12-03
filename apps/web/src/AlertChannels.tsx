@@ -3,7 +3,9 @@ import { api, ApiError } from './api'
 import { useWorkspace } from './monitors'
 import { EmptyState, ErrorNote, PageHeader, btn, btnPrimary, inputClass } from './ui'
 
-type Channel = { id: string; type: 'email' | 'webhook'; name: string; url: string | null; created_at: string }
+type ChannelType = 'email' | 'webhook' | 'discord' | 'telegram'
+const TYPE_LABEL: Record<ChannelType, string> = { email: 'Email to members', webhook: 'Webhook', discord: 'Discord', telegram: 'Telegram' }
+type Channel = { id: string; type: ChannelType; name: string; url: string | null; created_at: string }
 type Created = Channel & { secret: string | null }
 
 /** Owners and admins only. Secrets appear once, right after a webhook channel is created. */
@@ -24,7 +26,7 @@ export default function AlertChannelsPage() {
 function Channels({ workspaceId }: { workspaceId: string }) {
   const base = `/workspaces/${workspaceId}/alert-channels`
   const [channels, setChannels] = useState<Channel[] | null>(null)
-  const [type, setType] = useState<'email' | 'webhook'>('email')
+  const [type, setType] = useState<ChannelType>('email')
   const [error, setError] = useState('')
   const [status, setStatus] = useState('')
   const [secret, setSecret] = useState<{ name: string; value: string } | null>(null)
@@ -39,7 +41,7 @@ function Channels({ workspaceId }: { workspaceId: string }) {
 
   function fail(e: unknown) {
     setStatus('')
-    setError(e instanceof ApiError ? (e.errors.url?.[0] ?? e.errors.name?.[0] ?? e.message) : 'Could not reach the server.')
+    setError(e instanceof ApiError ? (e.errors.url?.[0] ?? e.errors.bot_token?.[0] ?? e.errors.chat_id?.[0] ?? e.errors.name?.[0] ?? e.message) : 'Could not reach the server.')
   }
 
   async function add(e: FormEvent<HTMLFormElement>) {
@@ -52,7 +54,8 @@ function Channels({ workspaceId }: { workspaceId: string }) {
       const created = await api<Created>(base, 'POST', {
         type,
         name: f.get('name'),
-        url: type === 'webhook' ? f.get('url') : null,
+        url: type === 'webhook' || type === 'discord' ? f.get('url') : null,
+        ...(type === 'telegram' && { bot_token: f.get('bot_token'), chat_id: f.get('chat_id') }),
       })
       if (created?.secret) setSecret({ name: created.name, value: created.secret })
       setStatus(`Added ${created?.name}.`)
@@ -110,7 +113,7 @@ function Channels({ workspaceId }: { workspaceId: string }) {
             <li key={c.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
               <span className="min-w-0 flex-1 basis-48">
                 <span className="block font-medium">{c.name}</span>
-                <span className="block truncate text-neutral-500">{c.type === 'email' ? 'Email to members' : c.url}</span>
+                <span className="block truncate text-neutral-500">{c.type === 'email' || !c.url ? TYPE_LABEL[c.type] : c.url}</span>
               </span>
               <span className="flex gap-2">
                 <button onClick={() => void test(c)} className={btn}>Send test</button>
@@ -126,9 +129,11 @@ function Channels({ workspaceId }: { workspaceId: string }) {
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="text-sm font-medium text-neutral-800">
             <span className="mb-1.5 block">Type</span>
-            <select value={type} onChange={(e) => setType(e.target.value as 'email' | 'webhook')} className={inputClass}>
+            <select value={type} onChange={(e) => setType(e.target.value as ChannelType)} className={inputClass}>
               <option value="email">Email to members</option>
               <option value="webhook">Webhook</option>
+              <option value="discord">Discord</option>
+              <option value="telegram">Telegram</option>
             </select>
           </label>
           <label className="text-sm font-medium text-neutral-800">
@@ -136,11 +141,23 @@ function Channels({ workspaceId }: { workspaceId: string }) {
             <input name="name" required maxLength={80} className={inputClass} />
           </label>
         </div>
-        {type === 'webhook' && (
+        {(type === 'webhook' || type === 'discord') && (
           <label className="text-sm font-medium text-neutral-800">
-            <span className="mb-1.5 block">Webhook URL</span>
-            <input name="url" type="url" required placeholder="https://" className={inputClass} />
+            <span className="mb-1.5 block">{type === 'discord' ? 'Discord webhook URL' : 'Webhook URL'}</span>
+            <input name="url" type="url" required placeholder={type === 'discord' ? 'https://discord.com/api/webhooks/…' : 'https://'} className={inputClass} />
           </label>
+        )}
+        {type === 'telegram' && (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className="text-sm font-medium text-neutral-800">
+              <span className="mb-1.5 block">Bot token</span>
+              <input name="bot_token" required autoComplete="off" placeholder="123456:ABC…" className={inputClass} />
+            </label>
+            <label className="text-sm font-medium text-neutral-800">
+              <span className="mb-1.5 block">Chat ID</span>
+              <input name="chat_id" required placeholder="-1001234567890 or @channel" className={inputClass} />
+            </label>
+          </div>
         )}
         <div><button className={btnPrimary}>Add channel</button></div>
       </form>

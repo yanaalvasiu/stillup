@@ -38,7 +38,7 @@ Add a URL, get alerted when it goes down, and publish a status page your users c
 | Docker Compose stack and CI | Done, images built and smoke-tested in CI |
 | Auth, workspaces, roles, OpenAPI starter | Done (member invitations pending) |
 | HTTP checks, incidents and state machine | Planned |
-| Email, Telegram, Discord and webhook alerts | Planned |
+| Email, Telegram, Discord and webhook alerts | Done |
 | Custom domains, manual incidents, subscribers | Planned |
 | Multi-region probes and quorum decisions | Later |
 
