@@ -8,21 +8,21 @@ jobs:
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: apps/api } }
     services:
-      postgres:
-        image: postgres:17-alpine
-        env: { POSTGRES_USER: stillup, POSTGRES_PASSWORD: ci, POSTGRES_DB: stillup_test }
-        ports: ["5432:5432"]
+      mysql:
+        image: mysql:8.4
+        env: { MYSQL_ROOT_PASSWORD: ci, MYSQL_DATABASE: stillup_test }
+        ports: ["3306:3306"]
         options: >-
-          --health-cmd "pg_isready -U stillup" --health-interval 5s --health-retries 10
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -pci" --health-interval 5s --health-retries 20
     env:
       DB_HOST: 127.0.0.1
       DB_DATABASE: stillup_test
-      DB_USERNAME: stillup
+      DB_USERNAME: root
       DB_PASSWORD: ci
     steps:
       - uses: actions/checkout@v4
       - uses: shivammathur/setup-php@v2
-        with: { php-version: "8.4", extensions: pdo_pgsql }
+        with: { php-version: "8.4", extensions: pdo_mysql }
       - run: composer install --no-interaction --prefer-dist
       - run: cp .env.example .env && php artisan key:generate --force
       - run: php artisan migrate --force

@@ -12,7 +12,7 @@ return new class extends Migration
         Schema::create('workspaces', function (Blueprint $table) {
             $table->ulid('id')->primary();
             $table->string('name');
-            $table->timestampsTz();
+            $table->timestamps(6);
         });
 
         Schema::create('workspace_members', function (Blueprint $table) {
@@ -20,7 +20,7 @@ return new class extends Migration
             $table->foreignUlid('workspace_id')->constrained()->cascadeOnDelete();
             $table->foreignUlid('user_id')->constrained()->cascadeOnDelete();
             $table->string('role', 16);
-            $table->timestampsTz();
+            $table->timestamps(6);
             $table->unique(['workspace_id', 'user_id']);
         });
 

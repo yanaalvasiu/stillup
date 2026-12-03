@@ -21,9 +21,9 @@ return new class extends Migration
             $table->unsignedSmallInteger('status_min')->default(200);
             $table->unsignedSmallInteger('status_max')->default(299);
             $table->boolean('enabled')->default(true);
-            $table->timestampTz('next_check_at')->nullable();
+            $table->dateTime('next_check_at', 6)->nullable();
             $table->unsignedInteger('revision')->default(1);
-            $table->timestampsTz();
+            $table->timestamps(6);
             $table->index(['enabled', 'next_check_at']);
         });
 
@@ -32,21 +32,21 @@ return new class extends Migration
             $table->string('name');
             $table->string('region', 32)->default('local');
             $table->char('token_hash', 64)->unique(); // sha256 of the token; the token itself is never stored
-            $table->timestampTz('last_seen_at')->nullable();
-            $table->timestampsTz();
+            $table->dateTime('last_seen_at', 6)->nullable();
+            $table->timestamps(6);
         });
 
         Schema::create('check_runs', function (Blueprint $table) {
             $table->ulid('id')->primary();
             $table->foreignUlid('monitor_id')->constrained()->cascadeOnDelete();
-            $table->timestampTz('scheduled_at');
+            $table->dateTime('scheduled_at', 6);
             $table->unsignedInteger('revision');
-            $table->timestampTz('deadline_at');
+            $table->dateTime('deadline_at', 6);
             $table->string('status', 16)->default('queued');
             $table->foreignUlid('probe_id')->nullable()->constrained()->nullOnDelete();
             $table->unsignedSmallInteger('attempt')->default(0);
-            $table->timestampTz('lease_expires_at')->nullable();
-            $table->timestampsTz();
+            $table->dateTime('lease_expires_at', 6)->nullable();
+            $table->timestamps(6);
             $table->unique(['monitor_id', 'scheduled_at']);
             $table->index(['status', 'scheduled_at']);
         });
@@ -60,11 +60,11 @@ return new class extends Migration
             $table->string('outcome', 8);
             $table->string('error_class', 16)->nullable();
             $table->unsignedSmallInteger('status_code')->nullable();
-            $table->timestampTz('observed_at');
+            $table->dateTime('observed_at', 6);
             foreach (['dns_ms', 'connect_ms', 'tls_ms', 'ttfb_ms', 'total_ms'] as $col) {
                 $table->unsignedInteger($col);
             }
-            $table->timestampsTz();
+            $table->timestamps(6);
             // Single local probe for now; multi-probe v2 widens this to include probe_id.
             $table->unique(['check_run_id', 'attempt']);
             $table->index(['monitor_id', 'observed_at']);

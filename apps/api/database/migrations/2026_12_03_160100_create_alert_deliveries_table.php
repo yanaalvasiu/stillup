@@ -17,12 +17,12 @@ return new class extends Migration
             $table->string('event', 16);
             $table->json('payload');
             $table->unsignedSmallInteger('attempts')->default(0);
-            $table->timestampTz('next_attempt_at');
-            $table->timestampTz('locked_until')->nullable();
-            $table->timestampTz('sent_at')->nullable();
-            $table->timestampTz('failed_at')->nullable();
+            $table->dateTime('next_attempt_at', 6);
+            $table->dateTime('locked_until', 6)->nullable();
+            $table->dateTime('sent_at', 6)->nullable();
+            $table->dateTime('failed_at', 6)->nullable();
             $table->text('last_error')->nullable();
-            $table->timestampsTz();
+            $table->timestamps(6);
             $table->index(['sent_at', 'failed_at', 'next_attempt_at']);
         });
     }

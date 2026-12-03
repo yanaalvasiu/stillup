@@ -12,8 +12,8 @@ return new class extends Migration
             $table->ulid('id')->primary();
             $table->foreignUlid('workspace_id')->constrained()->cascadeOnDelete();
             $table->string('email');          // lowercased
-            $table->timestampTz('confirmed_at')->nullable();
-            $table->timestampsTz();
+            $table->dateTime('confirmed_at', 6)->nullable();
+            $table->timestamps(6);
             $table->unique(['workspace_id', 'email']);
         });
     }

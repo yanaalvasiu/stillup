@@ -198,4 +198,15 @@ class InvitationTest extends TestCase
 
         $this->withHeader('Origin', 'http://localhost')->postJson('/api/v1/auth/login', ['email' => 'BO@example.COM', 'password' => $this->pw])->assertOk();
     }
+
+    public function test_database_allows_one_pending_invitation_per_workspace_and_email(): void
+    {
+        $owner = $this->as(Role::Owner);
+        $row = fn (string $email, string $hash) => ['workspace_id' => $this->ws->id, 'invited_by' => $owner->id, 'email' => $email, 'role' => 'viewer',
+            'token_hash' => str_repeat($hash, 64), 'expires_at' => now()->addDay()];
+        WorkspaceInvitation::forceCreate($row('a@x.test', 'a'))->forceFill(['accepted_at' => now()])->save();
+        WorkspaceInvitation::forceCreate($row('A@x.test', 'b')); // accepted rows don't block a new pending one
+        $this->expectException(\Illuminate\Database\QueryException::class);
+        WorkspaceInvitation::forceCreate($row('a@X.test', 'c')); // same email, different case
+    }
 }

@@ -11,10 +11,10 @@ return new class extends Migration
         Schema::create('maintenance_windows', function (Blueprint $t) {
             $t->ulid('id')->primary();
             $t->foreignUlid('monitor_id')->constrained()->cascadeOnDelete();
-            $t->timestampTz('starts_at');
-            $t->timestampTz('ends_at');
+            $t->dateTime('starts_at', 6);
+            $t->dateTime('ends_at', 6);
             $t->string('note', 255)->nullable(); // private, never on the public status page
-            $t->timestampsTz();
+            $t->timestamps(6);
             $t->index(['monitor_id', 'starts_at']);
         });
     }

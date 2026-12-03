@@ -14,10 +14,10 @@ return new class extends Migration
             $table->string('current_state', 16)->default('pending');
             $table->unsignedInteger('consecutive_failures')->default(0);
             $table->unsignedInteger('consecutive_successes')->default(0);
-            $table->timestampTz('first_failure_at')->nullable();
-            $table->timestampTz('first_success_at')->nullable();
-            $table->timestampTz('last_scheduled_at')->nullable(); // server-owned ordering key; late results are ignored
-            $table->timestampTz('last_observed_at')->nullable();   // last up/down observation, drives derived unknown
+            $table->dateTime('first_failure_at', 6)->nullable();
+            $table->dateTime('first_success_at', 6)->nullable();
+            $table->dateTime('last_scheduled_at', 6)->nullable(); // server-owned ordering key; late results are ignored
+            $table->dateTime('last_observed_at', 6)->nullable();   // last up/down observation, drives derived unknown
             $table->unsignedSmallInteger('failure_threshold')->default(3);
             $table->unsignedSmallInteger('recovery_threshold')->default(2);
         });
@@ -30,10 +30,10 @@ return new class extends Migration
             $table->foreignUlid('monitor_id')->constrained()->cascadeOnDelete();
             $table->string('old_state', 16);
             $table->string('new_state', 16);
-            $table->timestampTz('effective_at');
+            $table->dateTime('effective_at', 6);
             $table->string('reason', 64);
             $table->foreignUlid('check_run_id')->nullable()->constrained()->nullOnDelete();
-            $table->timestampsTz();
+            $table->timestamps(6);
             $table->index(['monitor_id', 'effective_at']);
         });
 
@@ -44,11 +44,11 @@ return new class extends Migration
             $table->string('condition', 16)->default('down');
             $table->string('status', 16)->default('open');
             $table->string('severity', 16)->default('major');
-            $table->timestampTz('started_at');
-            $table->timestampTz('acknowledged_at')->nullable();
+            $table->dateTime('started_at', 6);
+            $table->dateTime('acknowledged_at', 6)->nullable();
             $table->foreignUlid('acknowledged_by')->nullable()->constrained('users')->nullOnDelete();
-            $table->timestampTz('resolved_at')->nullable();
-            $table->timestampsTz();
+            $table->dateTime('resolved_at', 6)->nullable();
+            $table->timestamps(6);
             $table->index(['workspace_id', 'started_at']);
             $table->index(['monitor_id', 'started_at']);
         });
@@ -59,8 +59,8 @@ return new class extends Migration
             $table->foreignUlid('actor_id')->nullable()->constrained('users')->nullOnDelete();
             $table->string('transition', 16);
             $table->text('comment')->nullable();
-            $table->timestampTz('occurred_at');
-            $table->timestampsTz();
+            $table->dateTime('occurred_at', 6);
+            $table->timestamps(6);
             $table->index(['incident_id', 'occurred_at']);
         });
 
@@ -69,7 +69,8 @@ return new class extends Migration
         DB::statement("alter table check_runs add constraint check_runs_purpose_check check (purpose in ('scheduled','retry'))");
         DB::statement("alter table incidents add constraint incidents_status_check check (status in ('open','acknowledged','resolved'))");
         // One unresolved (open or acknowledged) incident per monitor and condition.
-        DB::statement("create unique index incidents_one_unresolved on incidents (monitor_id, condition) where status <> 'resolved'");
+        // MySQL has no partial indexes: a generated flag (1 while unresolved, NULL after) makes the unique key partial.
+        DB::statement("alter table incidents add column unresolved tinyint generated always as (if(status <> 'resolved', 1, null)) stored, add unique index incidents_one_unresolved (monitor_id, `condition`, unresolved)");
     }
 
     public function down(): void
@@ -77,6 +78,9 @@ return new class extends Migration
         Schema::dropIfExists('incident_events');
         Schema::dropIfExists('incidents');
         Schema::dropIfExists('monitor_state_events');
+        // MySQL refuses to drop a column a CHECK constraint uses, so the constraints go first.
+        DB::statement('alter table monitors drop check monitors_state_check, drop check monitors_threshold_check');
+        DB::statement('alter table check_runs drop check check_runs_purpose_check');
         Schema::table('check_runs', fn (Blueprint $t) => $t->dropColumn('purpose'));
         Schema::table('monitors', fn (Blueprint $t) => $t->dropColumn([
             'current_state', 'consecutive_failures', 'consecutive_successes', 'first_failure_at', 'first_success_at',

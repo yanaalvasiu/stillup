@@ -14,7 +14,7 @@ Add a URL, get alerted when it goes down, and publish a status page your users c
 ![Vite](https://img.shields.io/badge/Vite-8-646CFF?logo=vite&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-7-3178C6?logo=typescript&logoColor=white)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?logo=tailwindcss&logoColor=white)
-![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-4169E1?logo=postgresql&logoColor=white)
+![MySQL](https://img.shields.io/badge/MySQL-8.4-4479A1?logo=mysql&logoColor=white)
 ![Redis](https://img.shields.io/badge/Redis-7-DC382D?logo=redis&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker_Compose-ready-2496ED?logo=docker&logoColor=white)
 
@@ -30,7 +30,7 @@ Add a URL, get alerted when it goes down, and publish a status page your users c
 
 | Feature | Status |
 |---|---|
-| Laravel API with Sanctum, PostgreSQL and Redis | Done |
+| Laravel API with Sanctum, MySQL and Redis | Done |
 | Health endpoints (`/api/v1/health/live`, `/api/v1/health/ready`) | Done |
 | Setup wizard, minimal sign-in, password reset, app shell | Done |
 | Team page and invite-only account creation | Done |
@@ -72,13 +72,13 @@ docker compose exec api php artisan probes:create local
 docker compose up -d probe
 ```
 
-The `scheduler` service starts with the stack. The probe sits on its own network with only the proxy and the internet, so it cannot reach Postgres or Redis.
+The `scheduler` service starts with the stack. The probe sits on its own network with only the proxy and the internet, so it cannot reach MySQL or Redis.
 
 > The Docker images have not been built and run end to end yet. Treat this path as untested until CI covers it.
 
 ## Development
 
-Needs PHP 8.4+, Composer, Node 24+, PostgreSQL 17 and Redis.
+Needs PHP 8.4+, Composer, Node 24+, MySQL 8.4 and Redis.
 
 **API** (runs on port 8100):
 
@@ -129,8 +129,8 @@ apps/
   web/            Vite + React + Tailwind UI and status page
 packages/contracts OpenAPI spec (checked against routes by a test)
 infra/            Dockerfiles and nginx config (one origin for SPA + API)
-.github/workflows CI: API tests on Postgres, web lint and build
-compose.yaml      postgres, redis, api (php-fpm), scheduler, proxy (nginx), probe
+.github/workflows CI: API tests on MySQL, web lint and build
+compose.yaml      mysql, redis, api (php-fpm), scheduler, proxy (nginx), probe
 ```
 
 ## Design notes
@@ -142,9 +142,9 @@ Sanctum cookie authentication needs the dashboard and API on the same origin. ng
 </details>
 
 <details>
-<summary>Why PostgreSQL and Redis?</summary>
+<summary>Why MySQL and Redis?</summary>
 
-PostgreSQL gives partial indexes, range partitioning and transactional constraints for check history and incidents. Redis backs queues, cache and sessions.
+MySQL 8.4 (InnoDB) holds check history, incidents and rollups with transactional constraints. Redis backs queues, cache and sessions.
 </details>
 
 <details>

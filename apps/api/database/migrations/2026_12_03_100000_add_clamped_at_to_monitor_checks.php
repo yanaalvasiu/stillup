@@ -9,10 +9,10 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('monitor_checks', fn (Blueprint $t) => $t->timestampTz('clamped_at')->nullable());
+        Schema::table('monitor_checks', fn (Blueprint $t) => $t->dateTime('clamped_at', 6)->nullable());
         // Same clamp as ingest: the probe's clock bounded by the run's slot and the time we stored it.
-        DB::statement('update monitor_checks c set clamped_at = least(greatest(c.observed_at, r.scheduled_at), c.created_at) from check_runs r where r.id = c.check_run_id');
-        DB::statement('alter table monitor_checks alter column clamped_at set not null');
+        DB::statement('update monitor_checks c join check_runs r on r.id = c.check_run_id set c.clamped_at = least(greatest(c.observed_at, r.scheduled_at), c.created_at)');
+        DB::statement('alter table monitor_checks modify clamped_at datetime(6) not null');
         Schema::table('monitor_checks', fn (Blueprint $t) => $t->index(['monitor_id', 'clamped_at']));
     }
 
