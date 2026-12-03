@@ -132,6 +132,8 @@ export default function StatusPage() {
   const [range, setRange] = useState<Range>('90d')
   const [data, setData] = useState<{ range?: Range; last_checked_at?: string | null; components: Component[]; incidents: Incident[]; history: Past[] } | null>(null)
   const [error, setError] = useState(false)
+  const [, setTick] = useState(0)
+  useEffect(() => { const id = setInterval(() => setTick((t) => t + 1), 5000); return () => clearInterval(id) }, []) // keeps "checked 12s ago" moving between fetches
 
   useEffect(() => {
     let stale = false // a slower response for an earlier range must not overwrite the current one
@@ -140,8 +142,10 @@ export default function StatusPage() {
         .then((d) => { if (!stale) { setData(d!); setError(false) } })
         .catch((e) => { if (stale) return; if (e?.status === 404) { setData({ components: [], incidents: [], history: [] }); setError(false) } else setError(true) })
     void load()
-    const id = setInterval(() => { if (document.visibilityState === 'visible') void load() }, 60000)
-    return () => { stale = true; clearInterval(id) }
+    const refresh = () => { if (document.visibilityState === 'visible') void load() }
+    const id = setInterval(refresh, 15000)
+    document.addEventListener('visibilitychange', refresh) // catch up at once when the tab comes back
+    return () => { stale = true; clearInterval(id); document.removeEventListener('visibilitychange', refresh) }
   }, [workspace, range])
 
   if (data === null && !error) return <p role="status" className="p-12 text-center text-sm text-neutral-500">Loading…</p>
