@@ -197,4 +197,22 @@ class StatusPageTest extends TestCase
         $this->assertSame('maintenance', $c['buckets'][array_key_last($c['buckets']) - 1]['status']);
         $this->assertSame('unknown', $c['buckets'][0]['status']);
     }
+
+    public function test_latency_is_hidden_unless_the_monitor_opts_in(): void
+    {
+        $m = $this->monitor();
+        $date = $this->now->subDay()->toDateString();
+        DB::table('monitor_rollups')->insert(['monitor_id' => $m->id, 'period' => 'day', 'bucket_start' => $date, 'window_seconds' => 86400, 'known_seconds' => 86400,
+            'downtime_seconds' => 0, 'checks_up' => 4, 'latency_sum_ms' => 1002, 'latency_max_ms' => 900, 'computed_at' => $this->now]);
+        $yesterday = fn () => collect($this->getJson($this->url())->assertOk()->json('data.components.0.buckets'))->firstWhere('start', $date);
+
+        $off = $yesterday();
+        $this->assertArrayNotHasKey('latency_ms', $off);
+        $this->assertStringNotContainsString('1002', json_encode($this->getJson($this->url())->json()));
+
+        $m->update(['show_latency' => true]);
+        $on = $yesterday();
+        $this->assertSame(251, $on['latency_ms']); // 1002 / 4, rounded
+        $this->assertArrayNotHasKey('latency_max_ms', $on);
+    }
 }
