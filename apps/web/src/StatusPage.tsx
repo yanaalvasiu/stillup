@@ -57,6 +57,7 @@ function duration(s: number) {
 function Subscribe({ workspace }: { workspace: string }) {
   const [msg, setMsg] = useState('')
   const [busy, setBusy] = useState(false)
+  const [open, setOpen] = useState(false)
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const email = String(new FormData(e.currentTarget).get('email'))
@@ -70,10 +71,18 @@ function Subscribe({ workspace }: { workspace: string }) {
       setBusy(false)
     }
   }
+  if (!open) {
+    return (
+      <button type="button" onClick={() => setOpen(true)} className="ml-auto rounded-md border border-neutral-300 bg-white px-2.5 py-1 text-xs font-medium hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-offset-2">
+        Subscribe
+      </button>
+    )
+  }
   return (
-    <form onSubmit={submit} className="mt-8 flex flex-wrap items-center gap-2 text-sm">
-      <input name="email" type="email" required placeholder="Email me about outages" aria-label="Email" className="min-w-0 flex-1 border-0 border-b border-neutral-500 bg-transparent px-0 py-2 placeholder:text-neutral-500 focus:border-neutral-900 focus:outline-none" />
-      <button disabled={busy} className="text-neutral-900 underline underline-offset-2 disabled:opacity-50">Subscribe</button>
+    <form onSubmit={submit} className="mt-3 ml-auto flex w-full max-w-xs items-center gap-1.5 text-xs">
+      <input name="email" type="email" required autoFocus placeholder="you@example.com" aria-label="Email" className="min-w-0 flex-1 rounded-md border border-neutral-300 bg-white px-2.5 py-1 placeholder:text-neutral-400 focus:border-neutral-900 focus:outline-none focus:ring-2 focus:ring-neutral-900/10" />
+      <button disabled={busy} className="rounded-md bg-neutral-900 px-2.5 py-1 font-medium text-white hover:bg-neutral-700 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50">Subscribe</button>
+      <button type="button" onClick={() => setOpen(false)} className="rounded-md border border-neutral-300 bg-white px-2.5 py-1 font-medium hover:bg-neutral-50">Cancel</button>
       {msg && <p role="status" className="w-full text-xs text-neutral-500">{msg}</p>}
     </form>
   )
@@ -142,11 +151,12 @@ export default function StatusPage() {
   return (
     <div className="min-h-screen bg-[#FAFAFA] px-4 py-10">
       <div className="mx-auto max-w-[760px] rounded-[10px] border border-[#E5E7EB] bg-white px-5 pb-5">
-        <header className="flex items-center border-b border-[#E5E7EB] py-4">
+        <header className="flex flex-wrap items-center border-b border-[#E5E7EB] py-4">
           <h1 className="flex items-center gap-2 text-[15px] font-semibold tracking-tight text-neutral-900">
             <img src="/logo.png" alt="" className="size-6" />
             stillup status
           </h1>
+          {workspace && data && data.components.length > 0 && <Subscribe workspace={workspace} />}
         </header>
 
         <section aria-live="polite" className="pt-6">
@@ -236,10 +246,7 @@ export default function StatusPage() {
           </section>
         )}
 
-        {workspace && data && data.components.length > 0 && <Subscribe workspace={workspace} />}
-
         <footer className="mt-8 border-t border-[#E5E7EB] pt-4 text-center text-xs text-neutral-500">
-          {workspace && <a href={`/api/v1/status/${encodeURIComponent(workspace)}/feed`} className="mb-1 block underline underline-offset-2">Atom feed</a>}
           Powered by <span className="font-semibold text-neutral-700">stillup</span>
           <p className="mt-1 text-neutral-400">Days with no data are never counted as uptime.</p>
         </footer>
