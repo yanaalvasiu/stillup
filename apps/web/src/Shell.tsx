@@ -57,7 +57,7 @@ function SidebarBody({ workspaceId, workspaceName, email, openIncidents, onNavig
               end={end}
               onClick={onNavigate}
               className={({ isActive }) =>
-                `flex h-10 items-center gap-3 rounded-xl px-2.5 md:h-9 ${isActive ? 'bg-neutral-900 font-medium text-white [&_svg]:text-white' : 'hover:bg-zinc-100'}`
+                `flex h-10 items-center gap-3 rounded-xl px-2.5 md:h-9 ${isActive ? 'bg-emerald-50 font-medium text-emerald-700 [&_svg]:text-emerald-600' : 'text-neutral-700 hover:bg-zinc-100'}`
               }
             >
               <Icon className="size-4 text-zinc-600" />
@@ -148,6 +148,19 @@ export default function Shell() {
           <Link to="/" aria-label="stillup home"><img src="/logo.png" alt="" className="size-6" /></Link>
           <span className="truncate font-semibold">{title}</span>
           {openCount > 0 && <Link to="/incidents" className="ml-auto rounded-full bg-bad px-2 py-0.5 text-xs font-medium text-white">{openCount} open</Link>}
+        </header>
+
+        <header className="sticky top-0 z-10 hidden h-16 items-center gap-3 border-b border-line bg-white/90 px-10 backdrop-blur md:flex">
+          <span className="truncate text-sm font-medium text-neutral-700">{workspace?.name ?? 'stillup'}</span>
+          <div className="ml-auto flex items-center gap-2">
+            <Link to="/incidents" aria-label={openCount > 0 ? `${openCount} open incidents` : 'Incidents'} className="relative grid size-9 place-items-center rounded-full text-neutral-600 hover:bg-zinc-100">
+              <Bell className="size-5" />
+              {openCount > 0 && <span aria-hidden="true" className="absolute right-2 top-2 size-2 rounded-full bg-bad ring-2 ring-white" />}
+            </Link>
+            <button onClick={() => void signOut()} title="Sign out" aria-label="Sign out" className="grid size-9 place-items-center rounded-full bg-emerald-100 text-sm font-semibold text-emerald-800 hover:bg-emerald-200">
+              {user.email.charAt(0).toUpperCase()}
+            </button>
+          </div>
         </header>
 
         <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 md:px-10 md:py-8">

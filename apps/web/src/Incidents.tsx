@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { api } from './api'
 import { ago, usePoll, useWorkspace, type Monitor } from './monitors'
 import { EmptyState, ErrorNote, Loading, PageHeader, btn } from './ui'
-import { STATUS_DOT, STATUS_LABEL, lasted, usePagedIncidents, type IncidentStatus } from './incident'
+import { STATUS_DOT, STATUS_LABEL, STATUS_PILL, lasted, usePagedIncidents, type IncidentStatus } from './incident'
 
 const FILTERS: { value: IncidentStatus | ''; label: string }[] = [
   { value: '', label: 'All' },
@@ -64,23 +64,40 @@ export default function Incidents() {
       )}
 
       {items && items.length > 0 && (
-        <ul className="mt-6 divide-y divide-line rounded-2xl border border-line bg-white shadow-card">
-          {items.map((i) => (
-            <li key={i.id}>
-              <Link to={`/incidents/${i.id}`} className="flex items-center gap-3 px-4 py-2.5 text-sm hover:bg-neutral-50">
-                <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${STATUS_DOT[i.status]}`} />
-                <span className="sr-only">{STATUS_LABEL[i.status]}</span>
-                <span className="min-w-0 flex-1 truncate">
-                  <span className="font-medium">{names[i.monitor_id] ?? 'Unknown monitor'}</span>
-                  <span className="text-neutral-500"> · <span className="capitalize">{i.condition}</span></span>
-                </span>
-                <span className="shrink-0 tabular-nums text-neutral-500">
-                  {i.resolved_at ? `${lasted(i.started_at, i.resolved_at)} · ${ago(i.resolved_at)}` : `Ongoing ${lasted(i.started_at, null)}`}
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
+        <div className="mt-6 overflow-x-auto rounded-2xl border border-line bg-white shadow-card">
+          <table className="w-full min-w-[640px] text-left text-sm">
+            <thead className="border-b border-line text-neutral-500">
+              <tr>
+                <th scope="col" className="px-4 py-3 font-medium">Incident</th>
+                <th scope="col" className="px-4 py-3 font-medium">Status</th>
+                <th scope="col" className="px-4 py-3 font-medium">Severity</th>
+                <th scope="col" className="px-4 py-3 font-medium">Duration</th>
+                <th scope="col" className="px-4 py-3 font-medium">Started</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line">
+              {items.map((i) => (
+                <tr key={i.id} className="hover:bg-neutral-50">
+                  <td className="px-4 py-3">
+                    <Link to={`/incidents/${i.id}`} className="block">
+                      <span className="font-medium text-neutral-900">{names[i.monitor_id] ?? 'Unknown monitor'}</span>
+                      <span className="block text-neutral-500 capitalize">{i.condition}</span>
+                    </Link>
+                  </td>
+                  <td className="px-4 py-3">
+                    <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium ${STATUS_PILL[i.status]}`}>
+                      <span aria-hidden="true" className={`size-1.5 rounded-full ${STATUS_DOT[i.status]}`} />
+                      {STATUS_LABEL[i.status]}
+                    </span>
+                  </td>
+                  <td className="px-4 py-3 capitalize text-neutral-700">{i.severity}</td>
+                  <td className="px-4 py-3 tabular-nums text-neutral-700">{i.resolved_at ? lasted(i.started_at, i.resolved_at) : `Ongoing ${lasted(i.started_at, null)}`}</td>
+                  <td className="px-4 py-3 tabular-nums text-neutral-500">{ago(i.started_at)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
 
       {items && (meta?.prev_cursor || meta?.next_cursor) && (

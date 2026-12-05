@@ -205,9 +205,6 @@ export default function StatusPage() {
   const incidents = data?.incidents ?? []
   const history = data?.history ?? []
   const status = data === null ? { dot: 'bg-neutral-300', tint: 'border-line bg-white', headline: 'Status unavailable', note: 'Could not load the status. Try again shortly.' } : overall(items)
-  const affected = items.filter((c) => c.state === 'down' || c.state === 'degraded').length
-  const known = items.filter((c) => c.uptime_pct !== null)
-  const avg = known.length ? known.reduce((t, c) => t + c.uptime_pct!, 0) / known.length : null
   const card = 'rounded-2xl border border-line bg-white shadow-card'
 
   return (
@@ -237,18 +234,7 @@ export default function StatusPage() {
           </p>
         )}
 
-        {items.length > 0 && (
-          <dl className={`${card} hidden grid-cols-[1.2fr_1fr_1fr_1fr_1fr] divide-x divide-line py-5 lg:grid`}>
-            <div className="px-6"><dt className="font-semibold text-neutral-900">Overview</dt><dd className="mt-1 text-sm text-neutral-500">{ranges.find((r) => r.id === shown)!.long}</dd></div>
-            <div className="px-6"><dt className="text-sm text-neutral-500">Services</dt><dd className="mt-1 text-3xl font-semibold tabular-nums">{items.length}</dd></div>
-            <div className="px-6"><dt className="text-sm text-neutral-500">Operational</dt><dd className="mt-1 text-3xl font-semibold tabular-nums text-emerald-600">{items.filter((c) => c.state === 'ok').length}</dd></div>
-            <div className="px-6"><dt className="text-sm text-neutral-500">Affected</dt><dd className="mt-1 text-3xl font-semibold tabular-nums">{affected}</dd></div>
-            <div className="px-6"><dt className="text-sm text-neutral-500">Uptime</dt><dd className="mt-1 text-3xl font-semibold tabular-nums">{avg === null ? '—' : `${avg.toFixed(2)}%`}</dd></div>
-          </dl>
-        )}
-
-        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
-          <div className="space-y-4">
+        <div className="mx-auto w-full max-w-[860px] space-y-4">
             {items.length > 0 && (
               <section className={`${card} px-5 py-5`}>
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -313,7 +299,6 @@ export default function StatusPage() {
                 </ul>
               </section>
             )}
-          </div>
 
           {history.length > 0 && (
             <section className={`${card} px-5 py-5`}>
