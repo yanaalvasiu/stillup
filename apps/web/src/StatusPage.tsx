@@ -129,13 +129,13 @@ function Subscribe({ workspace }: { workspace: string }) {
 
 function Strip({ name, days: all, range }: { name: string; days: DayRow[]; range: Range }) {
   const narrow = useNarrow()
-  const days = narrow && all.length > 48 ? merge(all, Math.ceil(all.length / 45)) : all
+  const days = narrow && all.length > 96 ? merge(all, Math.ceil(all.length / 90)) : all
   const [i, setI] = useState<number | null>(null)
   const d = i === null ? null : days[i]
   const edge = i === null ? 'center' : i < 8 ? 'left' : i > days.length - 9 ? 'right' : 'center'
   return (
-    <div className="relative mt-3" onPointerLeave={() => setI(null)}>
-      <div className={`flex h-7 ${days.length > 60 ? 'gap-px' : 'gap-[3px]'}`} role="img" aria-label={`${name}: ${ranges.find((r) => r.id === range)!.long.toLowerCase()}`}>
+    <div className="relative mt-2 sm:mt-3" onPointerLeave={() => setI(null)}>
+      <div className={`flex h-5 sm:h-7 ${days.length > 60 ? 'gap-px' : 'gap-[3px]'}`} role="img" aria-label={`${name}: ${ranges.find((r) => r.id === range)!.long.toLowerCase()}`}>
         {days.map((x, k) => (
           <span
             key={x.start}
@@ -211,8 +211,8 @@ export default function StatusPage() {
     <div className="min-h-screen bg-page px-3 py-4 sm:px-6 sm:py-8">
       <div className="mx-auto max-w-[1100px] space-y-4">
         <header className="flex flex-wrap items-center gap-3 px-1 py-1">
-          <h1 className="flex items-center gap-2.5 text-xl tracking-tight text-neutral-900">
-            <img src="/logo.png" alt="" className="size-8" />
+          <h1 className="flex items-center gap-2.5 text-lg sm:text-xl tracking-tight text-neutral-900">
+            <img src="/logo.png" alt="" className="size-6 sm:size-8" />
             <span><span className="font-semibold">stillup</span> <span className="text-neutral-500">status</span></span>
           </h1>
           {workspace && data && data.components.length > 0 && <Subscribe workspace={workspace} />}
@@ -221,7 +221,7 @@ export default function StatusPage() {
         <section aria-live="polite" className={`rounded-2xl border px-5 py-4 ${status.tint}`}>
           <div className="flex items-center gap-3">
             <span className={`size-3 shrink-0 rounded-full ${status.dot}`} aria-hidden="true" />
-            <h2 className="text-xl font-semibold leading-tight tracking-tight text-neutral-900">{status.headline}</h2>
+            <h2 className="text-lg sm:text-xl font-semibold leading-tight tracking-tight text-neutral-900">{status.headline}</h2>
             {data && <p className="ml-auto hidden text-sm text-neutral-500 lg:block">{data.last_checked_at ? `Last checked ${ago(data.last_checked_at)}` : 'Not checked yet'}</p>}
           </div>
           <p className="mt-1 pl-6 text-sm text-neutral-600">{status.note}</p>
@@ -236,33 +236,33 @@ export default function StatusPage() {
 
         <div className="mx-auto w-full max-w-[860px] space-y-4">
             {items.length > 0 && (
-              <section className={`${card} px-5 py-5`}>
+              <section className={`${card} px-4 py-4 sm:px-5 sm:py-5`}>
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="text-xl font-semibold tracking-tight text-neutral-900">Service status</h2>
+                  <h2 className="text-base font-semibold tracking-tight text-neutral-900 sm:text-xl">Service status</h2>
                   <div className="relative">
                     <select
                       aria-label="Time range"
                       value={range}
                       onChange={(e) => setRange(e.target.value as Range)}
-                      className="appearance-none rounded-xl border border-line bg-white py-2 pl-3.5 pr-9 text-sm text-neutral-700 shadow-card focus-visible:outline-2 focus-visible:outline-offset-2"
+                      className="appearance-none rounded-xl border border-line bg-white py-1.5 pl-3 pr-8 text-xs text-neutral-700 shadow-card sm:py-2 sm:pl-3.5 sm:pr-9 sm:text-sm focus-visible:outline-2 focus-visible:outline-offset-2"
                     >
                       {ranges.map((r) => <option key={r.id} value={r.id}>{r.long}</option>)}
                     </select>
-                    <ChevronDown className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-neutral-500" aria-hidden="true" />
+                    <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 size-3.5 -translate-y-1/2 sm:right-3 sm:size-4 text-neutral-500" aria-hidden="true" />
                   </div>
                 </div>
-                <ul aria-busy={loading} className={`mt-3 divide-y divide-line transition-opacity ${loading ? 'opacity-50' : ''}`}>
+                <ul aria-busy={loading} className={`mt-2 sm:mt-3 divide-y divide-line transition-opacity ${loading ? 'opacity-50' : ''}`}>
                   {items.map((c, n) => {
                     const { Icon, tone } = icon[c.state]
                     return (
-                      <li key={`${n}${c.name}`} className="py-5 first:pt-2">
+                      <li key={`${n}${c.name}`} className="py-4 sm:py-3 first:pt-2 sm:py-5">
                         <div className="flex items-center gap-3">
-                          <Icon className={`size-6 shrink-0 ${tone}`} aria-hidden="true" />
+                          <Icon className={`size-5 sm:size-6 shrink-0 ${tone}`} aria-hidden="true" />
                           <span className="min-w-0 flex-1 truncate font-medium text-neutral-900">{c.name}</span>
-                          <span className={`shrink-0 rounded-full px-3 py-1 text-sm font-medium ${pillStyle[c.state]}`}>{label[c.state]}</span>
+                          <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] sm:px-3 sm:py-1 sm:text-sm font-medium ${pillStyle[c.state]}`}>{label[c.state]}</span>
                         </div>
                         <Strip key={shown} name={c.name} days={c.buckets} range={shown} />
-                        <div className="mt-2 grid grid-cols-3 text-sm text-neutral-500">
+                        <div className="mt-2 grid grid-cols-3 text-xs text-neutral-500 sm:text-sm">
                           <span>{ranges.find((r) => r.id === shown)!.text} ago</span>
                           <span className="text-center tabular-nums">{c.uptime_pct === null ? 'No uptime data' : `${c.uptime_pct.toFixed(2)}% uptime`}</span>
                           <span className="text-right">{shown === '24h' || shown === '7d' ? 'Now' : 'Today'}</span>
@@ -271,7 +271,7 @@ export default function StatusPage() {
                     )
                   })}
                 </ul>
-                <ul className="mt-2 flex flex-wrap justify-center gap-x-6 gap-y-1.5 rounded-xl bg-neutral-50 px-4 py-3 text-sm text-neutral-600" aria-label="Legend">
+                <ul className="mt-2 flex flex-wrap justify-center gap-x-4 gap-y-1 rounded-xl bg-neutral-50 px-3 py-2.5 text-xs text-neutral-600 sm:gap-x-6 sm:gap-y-1.5 sm:px-4 sm:py-3 sm:text-sm" aria-label="Legend">
                   {(['ok', 'degraded', 'down', 'maintenance', 'unknown'] as const).map((st) => (
                     <li key={st} className="flex items-center gap-2">
                       <span className={`size-3 rounded-[4px] ${bar[st]}`} aria-hidden="true" />
@@ -284,12 +284,12 @@ export default function StatusPage() {
 
             {incidents.length > 0 && (
               <section>
-                <h2 className="mb-3 px-1 text-xl font-semibold tracking-tight text-neutral-900">Active incidents</h2>
+                <h2 className="mb-3 px-1 text-lg sm:text-xl font-semibold tracking-tight text-neutral-900">Active incidents</h2>
                 <ul className="flex flex-col gap-3">
                   {incidents.map((i) => (
                     <li key={`${i.title}${i.started_at}`} className="rounded-2xl border border-red-100 bg-red-50 px-5 py-4 lg:border-line lg:bg-white lg:shadow-card">
                       <span className="inline-block rounded-full bg-red-100 px-3 py-1 text-xs font-medium text-red-700">{i.status === 'investigating' ? 'Investigating' : 'Acknowledged'}</span>
-                      <div className="mt-2 text-lg font-semibold text-neutral-900">{i.title}</div>
+                      <div className="mt-2 text-base sm:text-lg font-semibold text-neutral-900">{i.title}</div>
                       <div className="mt-3 flex items-center gap-1.5 border-t border-line/70 pt-3 text-sm text-neutral-500">
                         <Clock className="size-4" aria-hidden="true" />
                         Started {when(i.started_at)}
@@ -301,8 +301,8 @@ export default function StatusPage() {
             )}
 
           {history.length > 0 && (
-            <section className={`${card} px-5 py-5`}>
-              <h2 className="text-xl font-semibold tracking-tight text-neutral-900">Past incidents</h2>
+            <section className={`${card} px-4 py-4 sm:px-5 sm:py-5`}>
+              <h2 className="text-lg sm:text-xl font-semibold tracking-tight text-neutral-900">Past incidents</h2>
               <ol className="mt-4 space-y-4 border-l border-line pl-5">
                 {history.map((i) => (
                   <li key={`${i.title}${i.started_at}`} className="relative">
