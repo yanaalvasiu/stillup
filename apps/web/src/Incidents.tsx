@@ -64,40 +64,23 @@ export default function Incidents() {
       )}
 
       {items && items.length > 0 && (
-        <div className="mt-6 overflow-x-auto rounded-2xl border border-line bg-white shadow-card">
-          <table className="w-full min-w-[640px] text-left text-sm">
-            <thead className="border-b border-line text-neutral-500">
-              <tr>
-                <th scope="col" className="px-4 py-3 font-medium">Incident</th>
-                <th scope="col" className="px-4 py-3 font-medium">Status</th>
-                <th scope="col" className="px-4 py-3 font-medium">Severity</th>
-                <th scope="col" className="px-4 py-3 font-medium">Duration</th>
-                <th scope="col" className="px-4 py-3 font-medium">Started</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line">
-              {items.map((i) => (
-                <tr key={i.id} className="hover:bg-neutral-50">
-                  <td className="px-4 py-3">
-                    <Link to={`/incidents/${i.id}`} className="block">
-                      <span className="font-medium text-neutral-900">{names[i.monitor_id] ?? 'Unknown monitor'}</span>
-                      <span className="block text-neutral-500 capitalize">{i.condition}</span>
-                    </Link>
-                  </td>
-                  <td className="px-4 py-3">
-                    <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium ${STATUS_PILL[i.status]}`}>
-                      <span aria-hidden="true" className={`size-1.5 rounded-full ${STATUS_DOT[i.status]}`} />
-                      {STATUS_LABEL[i.status]}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3 capitalize text-neutral-700">{i.severity}</td>
-                  <td className="px-4 py-3 tabular-nums text-neutral-700">{i.resolved_at ? lasted(i.started_at, i.resolved_at) : `Ongoing ${lasted(i.started_at, null)}`}</td>
-                  <td className="px-4 py-3 tabular-nums text-neutral-500">{ago(i.started_at)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <ol className="mt-6 space-y-6 border-l border-line pl-6">
+          {items.map((i) => (
+            <li key={i.id} className="relative">
+              <span aria-hidden="true" className={`absolute -left-[31px] top-1 size-2.5 rounded-full ring-4 ring-page ${STATUS_DOT[i.status]}`} />
+              <p className="text-sm text-neutral-500">{new Date(i.started_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</p>
+              <Link to={`/incidents/${i.id}`} className="mt-2 block rounded-xl border border-line bg-white p-4 shadow-card hover:bg-neutral-50">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <span className="font-semibold text-neutral-900">{names[i.monitor_id] ?? 'Unknown monitor'} <span className="font-normal capitalize text-neutral-500">· {i.condition}</span></span>
+                  <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${STATUS_PILL[i.status]}`}>{STATUS_LABEL[i.status]}</span>
+                </div>
+                <p className="mt-1 text-sm text-neutral-600">
+                  {i.resolved_at ? `Lasted ${lasted(i.started_at, i.resolved_at)}, resolved ${ago(i.resolved_at)}.` : `Ongoing for ${lasted(i.started_at, null)}.`} Severity: {i.severity}.
+                </p>
+              </Link>
+            </li>
+          ))}
+        </ol>
       )}
 
       {items && (meta?.prev_cursor || meta?.next_cursor) && (

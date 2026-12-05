@@ -31,7 +31,9 @@ class MonitorController extends Controller
         $now = CarbonImmutable::now();
         $monitors = $workspace->monitors()->with('latestCheck')->orderBy('name')->orderBy('id')->get();
 
-        return response()->json(['data' => $monitors->map(fn ($m) => $this->present($m, $now))->all()]);
+        return response()->json(['data' => $monitors->map(fn ($m) => $this->present($m, $now) + [
+            'availability_24h' => Availability::forMonitor($m, $now->subDay(), $now),
+        ])->all()]);
     }
 
     public function show(Request $request, Workspace $workspace, Monitor $monitor): JsonResponse
