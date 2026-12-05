@@ -218,17 +218,17 @@ export default function StatusPage() {
           {workspace && data && data.components.length > 0 && <Subscribe workspace={workspace} />}
         </header>
 
-        <section aria-live="polite" className={`rounded-2xl border px-5 py-4 ${status.tint}`}>
+        <section aria-live="polite" className={`rounded-2xl border px-4 py-3 sm:px-5 sm:py-4 ${status.tint}`}>
           <div className="flex items-center gap-3">
-            <span className={`size-3 shrink-0 rounded-full ${status.dot}`} aria-hidden="true" />
-            <h2 className="text-lg sm:text-xl font-semibold leading-tight tracking-tight text-neutral-900">{status.headline}</h2>
+            <span className={`size-2.5 shrink-0 rounded-full sm:size-3 ${status.dot}`} aria-hidden="true" />
+            <h2 className="text-base font-semibold leading-tight sm:text-xl tracking-tight text-neutral-900">{status.headline}</h2>
             {data && <p className="ml-auto hidden text-sm text-neutral-500 lg:block">{data.last_checked_at ? `Last checked ${ago(data.last_checked_at)}` : 'Not checked yet'}</p>}
           </div>
-          <p className="mt-1 pl-6 text-sm text-neutral-600">{status.note}</p>
+          <p className="mt-0.5 pl-5 text-xs text-neutral-600 sm:mt-1 sm:pl-6 sm:text-sm">{status.note}</p>
           {data === null && <button type="button" onClick={() => setReload((n) => n + 1)} className="mt-2 ml-6 rounded-xl border border-neutral-300 bg-white px-3 py-1.5 text-xs font-medium hover:bg-neutral-50">Retry</button>}
         </section>
         {data && (
-          <p className="flex items-center gap-1.5 px-1 text-sm text-neutral-500 lg:hidden">
+          <p className="flex items-center gap-1.5 px-1 text-xs text-neutral-500 sm:text-sm lg:hidden">
             <RefreshCw className="size-3.5" aria-hidden="true" />
             {data.last_checked_at ? `Last checked ${ago(data.last_checked_at)}` : 'Not checked yet'}
           </p>
@@ -244,11 +244,11 @@ export default function StatusPage() {
                       aria-label="Time range"
                       value={range}
                       onChange={(e) => setRange(e.target.value as Range)}
-                      className="appearance-none rounded-xl border border-line bg-white py-1.5 pl-3 pr-8 text-xs text-neutral-700 shadow-card sm:py-2 sm:pl-3.5 sm:pr-9 sm:text-sm focus-visible:outline-2 focus-visible:outline-offset-2"
+                      className="appearance-none rounded-xl border border-line bg-white py-1 pl-2.5 pr-7 text-xs text-neutral-700 shadow-card sm:py-2 sm:pl-3.5 sm:pr-9 sm:text-sm focus-visible:outline-2 focus-visible:outline-offset-2"
                     >
                       {ranges.map((r) => <option key={r.id} value={r.id}>{r.long}</option>)}
                     </select>
-                    <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 size-3.5 -translate-y-1/2 sm:right-3 sm:size-4 text-neutral-500" aria-hidden="true" />
+                    <ChevronDown className="pointer-events-none absolute right-2 top-1/2 size-3 -translate-y-1/2 sm:right-3 sm:size-4 text-neutral-500" aria-hidden="true" />
                   </div>
                 </div>
                 <ul aria-busy={loading} className={`mt-2 sm:mt-3 divide-y divide-line transition-opacity ${loading ? 'opacity-50' : ''}`}>
