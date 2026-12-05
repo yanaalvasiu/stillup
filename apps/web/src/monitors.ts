@@ -18,6 +18,7 @@ export type Monitor = {
   show_latency: boolean
   state: State
   last_check: LastCheck | null
+  availability_24h?: Availability
 }
 export type Availability = {
   window_seconds: number

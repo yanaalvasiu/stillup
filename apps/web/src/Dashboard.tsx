@@ -3,9 +3,9 @@ import { Link } from 'react-router-dom'
 import { api } from './api'
 import StateBadge from './StateBadge'
 import { ago, describe, usePoll, useChannelCount, useWorkspace, type Monitor, type State } from './monitors'
-import { EmptyState, ErrorNote, Loading, PageHeader, SectionTitle, btnPrimary } from './ui'
-import { Check, ChevronRight } from 'lucide-react'
-import { STATUS_DOT, STATUS_LABEL, usePagedIncidents } from './incident'
+import { EmptyState, ErrorNote, Loading, PageHeader, btnPrimary } from './ui'
+import { AlertTriangle, Activity, Check, ChevronRight, Monitor as MonitorIcon, ArrowRight, type LucideIcon } from 'lucide-react'
+import { STATUS_DOT, STATUS_LABEL, STATUS_PILL, usePagedIncidents } from './incident'
 
 export const addLink = btnPrimary
 
@@ -31,12 +31,27 @@ const GROUPS: { key: Group; label: string }[] = [
   { key: 'paused', label: 'Paused' },
 ]
 
-function Stat({ label, value, tone }: { label: string; value: string; tone?: string }) {
+function Stat({ label, value, tone, Icon }: { label: string; value: string; tone?: string; Icon: LucideIcon }) {
   return (
-    <div className="rounded-2xl border border-line bg-white shadow-card p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
-      <p className="text-xs font-medium text-neutral-500">{label}</p>
-      <p className={`mt-1 text-xl font-semibold tracking-tight tabular-nums ${tone ?? ''}`}>{value}</p>
+    <div className="flex items-center gap-3 rounded-2xl border border-line bg-white p-3 shadow-card md:gap-4 md:p-4">
+      <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-neutral-100 text-neutral-600 md:size-10"><Icon className="size-4 md:size-5" aria-hidden="true" /></span>
+      <div className="min-w-0">
+        <p className="truncate text-xs text-neutral-500 md:text-sm">{label}</p>
+        <p className={`text-xl md:text-2xl font-semibold tracking-tight tabular-nums ${tone ?? 'text-neutral-900'}`}>{value}</p>
+      </div>
     </div>
+  )
+}
+
+function Card({ title, aside, children }: { title: string; aside?: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <section className="flex flex-col rounded-2xl border border-line bg-white shadow-card">
+      <div className="flex items-center gap-3 px-5 pt-5">
+        <h2 className="text-lg font-semibold tracking-tight">{title}</h2>
+        {aside && <div className="ml-auto text-sm">{aside}</div>}
+      </div>
+      <div className="mt-3 flex-1">{children}</div>
+    </section>
   )
 }
 
@@ -104,8 +119,6 @@ export default function Dashboard() {
   }, [loadOpen, loadAcked])
   usePoll(loadActive)
   const activeAll = [...(open.items ?? []), ...(acked.items ?? [])].sort((a, b) => b.started_at.localeCompare(a.started_at))
-  // A full page on either request means there may be more, so the count shows "N+".
-  const activeMore = !!open.meta?.next_cursor || !!acked.meta?.next_cursor
   const incidentError = open.error || acked.error
 
   const count = (g: Group) => (monitors ?? []).filter((m) => GROUP[m.state] === g).length
@@ -113,6 +126,8 @@ export default function Dashboard() {
 
   const down = count('down')
   const attention = count('attention')
+  const known = (monitors ?? []).flatMap((m) => (m.availability_24h?.uptime_pct != null ? [m.availability_24h.uptime_pct] : []))
+  const avg = known.length ? known.reduce((t, x) => t + x, 0) / known.length : null
   const banner =
     !monitors || monitors.length === 0
       ? null
@@ -150,10 +165,10 @@ export default function Dashboard() {
 
       {monitors && monitors.length > 0 && (
         <section className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          <Stat label="Monitors" value={String(monitors.length)} />
-          <Stat label="Down" value={String(down)} tone={down ? 'text-red-600' : ''} />
-          <Stat label="Needs attention" value={String(attention)} tone={attention ? 'text-amber-600' : ''} />
-          <Stat label="Active incidents" value={`${activeAll.length}${activeMore ? '+' : ''}`} tone={activeAll.length ? 'text-red-600' : ''} />
+          <Stat Icon={MonitorIcon} label="Monitors" value={String(monitors.length)} />
+          <Stat Icon={Check} label="Operational" value={String(count('up'))} tone="text-emerald-600" />
+          <Stat Icon={AlertTriangle} label="Affected" value={String(down + attention)} tone={down + attention ? 'text-red-600' : ''} />
+          <Stat Icon={Activity} label="Avg uptime (24h)" value={avg === null ? '—' : `${avg.toFixed(2)}%`} />
         </section>
       )}
 
@@ -179,38 +194,45 @@ export default function Dashboard() {
         </section>
       )}
 
-      {(activeAll.length > 0 || incidentError) && (
-        <section>
-          <SectionTitle aside={<Link to="/incidents" className="text-neutral-500 hover:text-neutral-900">All incidents</Link>}>Active incidents</SectionTitle>
-          {incidentError && <div className="mt-2"><ErrorNote>{incidentError}</ErrorNote></div>}
-          <ul className="mt-2 divide-y divide-line rounded-2xl border border-line bg-white shadow-card">
-            {activeAll.slice(0, 5).map((i) => (
-              <li key={i.id}>
-                <Link to={`/incidents/${i.id}`} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2.5 text-sm hover:bg-neutral-50">
-                  <span className="min-w-0 flex-1 basis-40 truncate font-medium">{monitors?.find((m) => m.id === i.monitor_id)?.name ?? 'Unknown monitor'}</span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <span aria-hidden="true" className={`size-2 rounded-full ${STATUS_DOT[i.status]}`} />
-                    {STATUS_LABEL[i.status]}
-                  </span>
-                  <span className="capitalize text-neutral-500">{i.condition}</span>
-                  <span className="text-neutral-500">Started {ago(i.started_at)}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      <div className="grid items-start gap-5 lg:grid-cols-2">
+        {(activeAll.length > 0 || incidentError) && (
+          <Card title="Active incidents" aside={<Link to="/incidents" className="inline-flex items-center gap-1 text-neutral-500 hover:text-neutral-900">View all <ArrowRight className="size-3.5" aria-hidden="true" /></Link>}>
+            {incidentError && <div className="px-5 pb-3"><ErrorNote>{incidentError}</ErrorNote></div>}
+            <ol className="mx-5 mb-5 space-y-5 border-l border-line pl-6">
+              {activeAll.slice(0, 5).map((i) => (
+                <li key={i.id} className="relative">
+                  <span aria-hidden="true" className={`absolute -left-[31px] top-1 size-2.5 rounded-full ring-4 ring-white ${STATUS_DOT[i.status]}`} />
+                  <p className="text-sm text-neutral-500">{new Date(i.started_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</p>
+                  <Link to={`/incidents/${i.id}`} className="mt-2 block rounded-xl border border-line p-3 text-sm hover:bg-neutral-50">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                      <span className="font-semibold">{monitors?.find((m) => m.id === i.monitor_id)?.name ?? 'Unknown monitor'} <span className="font-normal capitalize text-neutral-500">· {i.condition}</span></span>
+                      <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${STATUS_PILL[i.status]}`}>{STATUS_LABEL[i.status]}</span>
+                    </div>
+                    <p className="mt-1 text-neutral-600">Started {ago(i.started_at)}. Severity: {i.severity}.</p>
+                  </Link>
+                </li>
+              ))}
+            </ol>
+          </Card>
+        )}
 
-      {grouped.map((g) => (
-        <section key={g.key}>
-          <SectionTitle>{g.label} <span className="tabular-nums">· {count(g.key)}</span></SectionTitle>
-          <ul className="mt-2 divide-y divide-line rounded-2xl border border-line bg-white shadow-card">
-            {g.items.map((m) => (
-              <Row key={m.id} m={m} incident={activeAll.find((i) => i.monitor_id === m.id)} />
-            ))}
-          </ul>
-        </section>
-      ))}
+        {grouped.length > 0 && (
+          <Card title="System health" aside={<span className="text-neutral-500">{monitors?.length ?? 0} monitors</span>}>
+            <div className="space-y-5 px-1 pb-3">
+              {grouped.map((g) => (
+                <div key={g.key}>
+                  <p className="px-4 pt-2 text-xs font-medium uppercase tracking-wide text-neutral-500">{g.label} · {count(g.key)}</p>
+                  <ul className="mt-1 divide-y divide-line">
+                    {g.items.map((m) => (
+                      <Row key={m.id} m={m} incident={activeAll.find((i) => i.monitor_id === m.id)} />
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+          </Card>
+        )}
+      </div>
 
       {monitors?.length === 0 && canEdit && (
         <EmptyState title="No monitors yet" action={<Link to="/monitors/new" className={addLink}>Add monitor</Link>}>

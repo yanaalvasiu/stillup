@@ -6,6 +6,8 @@ import StateBadge from './StateBadge'
 import { ErrorNote, Loading, btn, btnPrimary, inputClass } from './ui'
 import { STATUS_HINT, STATUS_LABEL, STATUS_PILL, lasted, TRANSITION_LABEL, actorName, resolveNeedsConfirm, type IncidentDetail as Detail } from './incident'
 
+const card = 'rounded-2xl border border-line bg-white shadow-card'
+
 export default function IncidentDetail() {
   const { id } = useParams()
   const { ws, canEdit } = useWorkspace()
@@ -51,80 +53,108 @@ export default function IncidentDetail() {
   if (loadError && !incident) return <ErrorNote onRetry={() => void load()}>{loadError}</ErrorNote>
   if (!incident) return <Loading />
 
+  const duration = lasted(incident.started_at, incident.resolved_at)
+  const stats = [
+    { label: 'Severity', value: <span className="capitalize">{incident.severity}</span> },
+    { label: 'Status', value: <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${STATUS_PILL[incident.status]}`}>{STATUS_LABEL[incident.status]}</span> },
+    { label: 'Started', value: <span className="text-base">{new Date(incident.started_at).toLocaleString()}</span> },
+    { label: 'Duration', value: <span className="tabular-nums">{incident.resolved_at ? duration : `Ongoing ${lasted(incident.started_at, null)}`}</span> },
+  ]
+
   return (
     <>
-      <Link to="/incidents" className="text-sm text-neutral-500 hover:text-neutral-900">← Incidents</Link>
-      <div className="mt-3 flex flex-wrap items-center gap-3">
-        <span className={`rounded-full border px-2 py-px text-xs font-medium ${STATUS_PILL[incident.status]}`}>{STATUS_LABEL[incident.status]}</span>
-        <h1 className="text-xl font-semibold tracking-tight">
-          <Link to={`/monitors/${incident.monitor_id}`} className="hover:underline">{monitor?.name ?? 'Unknown monitor'}</Link>
-          <span className="font-normal text-neutral-500"> · <span className="capitalize">{incident.condition}</span></span>
-        </h1>
+      <nav aria-label="Breadcrumb" className="text-sm text-neutral-500">
+        <Link to="/incidents" className="hover:text-neutral-900">Incidents</Link>
+        <span className="mx-2">›</span>
+        <span className="text-neutral-900">{monitor?.name ?? 'Unknown monitor'}</span>
+      </nav>
+
+      <div className="mt-3 flex flex-wrap items-start gap-3">
+        <div className="min-w-0 flex-1">
+          <h1 className="text-2xl font-semibold tracking-tight">
+            <Link to={`/monitors/${incident.monitor_id}`} className="hover:underline">{monitor?.name ?? 'Unknown monitor'}</Link>
+            <span className="font-normal text-neutral-500"> · <span className="capitalize">{incident.condition}</span></span>
+          </h1>
+          <p className="mt-1 text-sm text-neutral-600">
+            {incident.resolved_at ? `Lasted ${duration}, resolved ${ago(incident.resolved_at)}.` : `Started ${ago(incident.started_at)} and still going (${lasted(incident.started_at, null)}).`}
+          </p>
+        </div>
       </div>
-      <p className="mt-2 text-sm text-neutral-600">
-        {incident.resolved_at ? `Lasted ${lasted(incident.started_at, incident.resolved_at)}, resolved ${ago(incident.resolved_at)}.` : `Started ${ago(incident.started_at)} and still going (${lasted(incident.started_at, null)}).`}
-        {' '}Severity: {incident.severity}.
-      </p>
-      <ol aria-label="Progress" className="mt-4 flex items-center gap-2 text-xs">
-        {(['open', 'acknowledged', 'resolved'] as const).map((st, n) => {
-          const rank = { open: 0, acknowledged: 1, resolved: 2 }[incident.status]
-          return (
-            <li key={st} className="flex items-center gap-2" aria-current={st === incident.status ? 'step' : undefined}>
-              {n > 0 && <span aria-hidden="true" className="h-px w-6 bg-neutral-300 sm:w-10" />}
-              <span className={`rounded-full px-2.5 py-1 ${n <= rank ? 'bg-neutral-900 text-white' : 'border border-line text-neutral-500'}`}>{st === 'open' ? 'Opened' : STATUS_LABEL[st]}</span>
-            </li>
-          )
-        })}
-      </ol>
+
+      <dl className={`${card} mt-5 grid grid-cols-2 divide-x divide-y divide-line sm:grid-cols-4 sm:divide-y-0`}>
+        {stats.map((s) => (
+          <div key={s.label} className="px-5 py-4">
+            <dt className="text-sm text-neutral-500">{s.label}</dt>
+            <dd className="mt-1 font-medium text-neutral-900">{s.value}</dd>
+          </div>
+        ))}
+      </dl>
+
       {loadError && <div className="mt-3"><ErrorNote>{loadError}</ErrorNote></div>}
 
-      {monitor && (
-        <section className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-2xl border border-line bg-white shadow-card px-4 py-3 text-sm">
-          <StateBadge state={monitor.state} lastOutcome={monitor.last_check?.outcome} />
-          <span className="min-w-0 break-all text-neutral-600">{monitor.method} {monitor.url}</span>
-          {monitor.last_check && <span className="text-neutral-600">Last check: {describe(monitor.last_check)} · {ago(monitor.last_check.observed_at)}</span>}
-          <span className="ml-auto flex flex-wrap gap-x-4">
-            <Link to={`/monitors/${monitor.id}`} className="font-medium underline underline-offset-2">Monitor</Link>
-            {channels === 0 && <Link to="/alerts" className="font-medium text-red-700 underline underline-offset-2">No alert channels: set up alerts</Link>}
-          </span>
-        </section>
-      )}
+      <div className="mt-5 grid items-start gap-5 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+        <div className="space-y-5">
+          {canEdit && incident.status !== 'resolved' && (
+            <section className={`${card} p-4`}>
+              <p className="text-sm text-neutral-600">{STATUS_HINT[incident.status]}</p>
+              <label className="mt-3 block text-sm font-medium" htmlFor="incident-comment">Add update (optional)</label>
+              <textarea
+                id="incident-comment"
+                value={comment}
+                onChange={(e) => setComment(e.target.value)}
+                maxLength={1000}
+                rows={2}
+                className={`${inputClass} mt-1`}
+              />
+              <div className="mt-3 flex flex-wrap gap-2">
+                {incident.status === 'open' && (
+                  <button disabled={busy} onClick={() => void act('acknowledge')} className={btn}>Acknowledge</button>
+                )}
+                <button disabled={busy} onClick={() => void act('resolve')} className={btnPrimary}>Resolve</button>
+              </div>
+              {actionError && <div className="mt-3"><ErrorNote>{actionError}</ErrorNote></div>}
+            </section>
+          )}
 
-      {canEdit && incident.status !== 'resolved' && (
-        <section className="mt-6 rounded-2xl border border-line bg-white shadow-card p-4">
-          <p className="text-sm text-neutral-600">{STATUS_HINT[incident.status]}</p>
-          <label className="mt-3 block text-sm font-medium" htmlFor="incident-comment">Add a note to the timeline (optional)</label>
-          <textarea
-            id="incident-comment"
-            value={comment}
-            onChange={(e) => setComment(e.target.value)}
-            maxLength={1000}
-            rows={2}
-            className={`${inputClass} mt-1`}
-          />
-          <div className="mt-3 flex flex-wrap gap-2">
-            {incident.status === 'open' && (
-              <button disabled={busy} onClick={() => void act('acknowledge')} className={btn}>Acknowledge</button>
-            )}
-            <button disabled={busy} onClick={() => void act('resolve')} className={btnPrimary}>Resolve</button>
-          </div>
-          {actionError && <div className="mt-3"><ErrorNote>{actionError}</ErrorNote></div>}
-        </section>
-      )}
+          <section className={`${card} p-5`}>
+            <h2 className="text-lg font-semibold tracking-tight">Updates</h2>
+            <ol className="mt-5 space-y-6 border-l border-line pl-6">
+              {incident.events.map((e, n) => (
+                <li key={n} className="relative">
+                  <span aria-hidden="true" className={`absolute -left-[31px] top-1.5 size-2.5 rounded-full ring-4 ring-white ${e.transition === 'resolved' ? 'bg-ok' : e.transition === 'acknowledged' ? 'bg-warn' : 'bg-bad'}`} />
+                  <p className="text-sm font-medium">{TRANSITION_LABEL[e.transition]} <span className="font-normal text-neutral-500">by {actorName(e)}</span></p>
+                  <p className="text-xs text-neutral-500">{new Date(e.occurred_at).toLocaleString()}</p>
+                  {e.comment && <p className="mt-1.5 whitespace-pre-line text-sm text-neutral-700">{e.comment}</p>}
+                </li>
+              ))}
+            </ol>
+          </section>
+        </div>
 
-      <section className="mt-6 rounded-2xl border border-line bg-white shadow-card p-4">
-      <h2 className="text-sm font-medium text-neutral-500">Timeline</h2>
-      <ol className="ml-1 mt-4 space-y-5 border-l border-neutral-200 pl-5">
-        {incident.events.map((e, n) => (
-          <li key={n} className="relative">
-            <span aria-hidden="true" className={`absolute -left-[26px] top-1.5 size-2.5 rounded-full ${e.transition === 'resolved' ? 'bg-ok' : e.transition === 'acknowledged' ? 'bg-warn' : 'bg-bad'}`} />
-            <p className="text-sm font-medium">{TRANSITION_LABEL[e.transition]} <span className="font-normal text-neutral-500">by {actorName(e)}</span></p>
-            <p className="text-xs text-neutral-500">{new Date(e.occurred_at).toLocaleString()}</p>
-            {e.comment && <p className="mt-1 whitespace-pre-line text-sm text-neutral-700">{e.comment}</p>}
-          </li>
-        ))}
-      </ol>
-      </section>
+        <div className="space-y-5">
+          <section className={`${card} p-5`}>
+            <h2 className="text-lg font-semibold tracking-tight">Affected service</h2>
+            {monitor ? (
+              <div className="mt-4 flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <Link to={`/monitors/${monitor.id}`} className="font-medium hover:underline">{monitor.name}</Link>
+                  <p className="mt-0.5 break-all text-sm text-neutral-500">{monitor.method} {monitor.url}</p>
+                </div>
+                <StateBadge state={monitor.state} lastOutcome={monitor.last_check?.outcome} />
+              </div>
+            ) : <p className="mt-4 text-sm text-neutral-500">Monitor unavailable.</p>}
+            {monitor?.last_check && <p className="mt-3 border-t border-line pt-3 text-sm text-neutral-600">Last check: {describe(monitor.last_check)} · {ago(monitor.last_check.observed_at)}</p>}
+            {channels === 0 && <Link to="/alerts" className="mt-3 block text-sm font-medium text-red-700 underline underline-offset-2">No alert channels: set up alerts</Link>}
+          </section>
+
+          <section className={`${card} p-5`}>
+            <h2 className="text-lg font-semibold tracking-tight">Resolution</h2>
+            <p className="mt-3 text-sm text-neutral-600">
+              {incident.resolved_at ? `Resolved ${new Date(incident.resolved_at).toLocaleString()}.` : 'Not resolved yet.'}
+            </p>
+          </section>
+        </div>
+      </div>
     </>
   )
 }

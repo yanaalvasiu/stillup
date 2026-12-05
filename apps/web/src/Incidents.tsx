@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { api } from './api'
 import { ago, usePoll, useWorkspace, type Monitor } from './monitors'
 import { EmptyState, ErrorNote, Loading, PageHeader, btn } from './ui'
-import { STATUS_DOT, STATUS_LABEL, lasted, usePagedIncidents, type IncidentStatus } from './incident'
+import { STATUS_DOT, STATUS_LABEL, STATUS_PILL, lasted, usePagedIncidents, type IncidentStatus } from './incident'
 
 const FILTERS: { value: IncidentStatus | ''; label: string }[] = [
   { value: '', label: 'All' },
@@ -64,23 +64,23 @@ export default function Incidents() {
       )}
 
       {items && items.length > 0 && (
-        <ul className="mt-6 divide-y divide-line rounded-2xl border border-line bg-white shadow-card">
+        <ol className="mt-6 space-y-6 border-l border-line pl-6">
           {items.map((i) => (
-            <li key={i.id}>
-              <Link to={`/incidents/${i.id}`} className="flex items-center gap-3 px-4 py-2.5 text-sm hover:bg-neutral-50">
-                <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${STATUS_DOT[i.status]}`} />
-                <span className="sr-only">{STATUS_LABEL[i.status]}</span>
-                <span className="min-w-0 flex-1 truncate">
-                  <span className="font-medium">{names[i.monitor_id] ?? 'Unknown monitor'}</span>
-                  <span className="text-neutral-500"> · <span className="capitalize">{i.condition}</span></span>
-                </span>
-                <span className="shrink-0 tabular-nums text-neutral-500">
-                  {i.resolved_at ? `${lasted(i.started_at, i.resolved_at)} · ${ago(i.resolved_at)}` : `Ongoing ${lasted(i.started_at, null)}`}
-                </span>
+            <li key={i.id} className="relative">
+              <span aria-hidden="true" className={`absolute -left-[31px] top-1 size-2.5 rounded-full ring-4 ring-page ${STATUS_DOT[i.status]}`} />
+              <p className="text-sm text-neutral-500">{new Date(i.started_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</p>
+              <Link to={`/incidents/${i.id}`} className="mt-2 block rounded-xl border border-line bg-white p-4 shadow-card hover:bg-neutral-50">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <span className="font-semibold text-neutral-900">{names[i.monitor_id] ?? 'Unknown monitor'} <span className="font-normal capitalize text-neutral-500">· {i.condition}</span></span>
+                  <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${STATUS_PILL[i.status]}`}>{STATUS_LABEL[i.status]}</span>
+                </div>
+                <p className="mt-1 text-sm text-neutral-600">
+                  {i.resolved_at ? `Lasted ${lasted(i.started_at, i.resolved_at)}, resolved ${ago(i.resolved_at)}.` : `Ongoing for ${lasted(i.started_at, null)}.`} Severity: {i.severity}.
+                </p>
               </Link>
             </li>
           ))}
-        </ul>
+        </ol>
       )}
 
       {items && (meta?.prev_cursor || meta?.next_cursor) && (

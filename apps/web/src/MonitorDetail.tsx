@@ -66,11 +66,11 @@ export default function MonitorDetail() {
     <>
       <p className="text-sm"><Link to="/" className="text-neutral-500 hover:text-neutral-900">← Overview</Link></p>
       <div className="mt-2 flex flex-wrap items-center gap-3">
-        <h1 className="text-xl font-semibold tracking-tight">{m.name}</h1>
+        <h1 className="text-lg font-semibold tracking-tight md:text-2xl">{m.name}</h1>
         <StateBadge state={m.state} lastOutcome={m.last_check?.outcome} />
         <span className="rounded-full border border-line px-2 py-0.5 text-xs text-neutral-500">{m.published ? 'On status page' : 'Not on status page'}</span>
         {canEdit && (
-          <div className="ml-auto flex gap-2">
+          <div className="flex w-full gap-2 md:ml-auto md:w-auto [&>*]:flex-1 md:[&>*]:flex-none">
             <Link to={`/monitors/${m.id}/edit`} className={btn}>Edit</Link>
             <button type="button" disabled={busy} className={btn} onClick={() => void act(async () => { await api(`${base}/${m.enabled ? 'pause' : 'resume'}`, 'POST'); await load() })}>
               {m.enabled ? 'Pause' : 'Resume'}
@@ -100,26 +100,28 @@ export default function MonitorDetail() {
         </div>
       )}
 
-      <dl className="mt-6 grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
-        <div><dt className="text-xs text-neutral-500">Uptime, last 24 hours</dt><dd className="text-2xl font-semibold tabular-nums">{pct(a.uptime_pct)}</dd></div>
-        <div><dt className="text-xs text-neutral-500">Coverage</dt><dd className="text-2xl font-semibold tabular-nums">{pct(a.coverage_pct)}</dd></div>
-        <div><dt className="text-xs text-neutral-500">Downtime</dt><dd className="text-2xl font-semibold tabular-nums">{hms(a.downtime_seconds)}</dd></div>
-        <div><dt className="text-xs text-neutral-500">Unknown time</dt><dd className="text-2xl font-semibold tabular-nums">{hms(a.unknown_seconds)}</dd></div>
+      <dl className="mt-5 grid grid-cols-2 divide-x divide-y divide-line rounded-2xl border border-line bg-white shadow-card md:grid-cols-4 md:divide-y-0">
+        {[['Uptime, 24h', pct(a.uptime_pct)], ['Coverage', pct(a.coverage_pct)], ['Downtime', hms(a.downtime_seconds)], ['Unknown time', hms(a.unknown_seconds)]].map(([k, v]) => (
+          <div key={k} className="px-4 py-3 md:px-5 md:py-4"><dt className="text-xs text-neutral-500 md:text-sm">{k}</dt><dd className="text-xl font-semibold tabular-nums md:text-2xl">{v}</dd></div>
+        ))}
       </dl>
-      <p className="mt-1 text-xs text-neutral-500">Gaps in observation count as unknown, never as uptime.</p>
+      <p className="mt-2 text-xs text-neutral-500">Gaps in observation count as unknown, never as uptime.</p>
 
-      <h2 className="mt-8 text-sm font-medium text-neutral-500">Response time</h2>
-      <div className="mt-2"><LatencyChart checks={checks} intervalSeconds={m.interval_seconds} /></div>
+      <section className="mt-5 rounded-2xl border border-line bg-white p-4 shadow-card md:p-5">
+        <h2 className="text-base font-semibold tracking-tight">Response time</h2>
+        <div className="mt-2"><LatencyChart checks={checks} intervalSeconds={m.interval_seconds} /></div>
+      </section>
 
-      <h2 className="mt-8 text-sm font-medium text-neutral-500">Incidents</h2>
+      <section className="mt-5 rounded-2xl border border-line bg-white p-4 shadow-card md:p-5">
+      <h2 className="text-base font-semibold tracking-tight">Incidents</h2>
       {incidents.error && <p role="alert" className="mt-2 text-sm text-red-700">{incidents.error}</p>}
       {incidents.items?.length === 0 && <p className="mt-2 text-sm text-neutral-500">No incidents. An incident opens after 3 failed checks in a row.</p>}
       {incidents.items && incidents.items.length > 0 && (
-        <ul className="mt-2 divide-y divide-neutral-100 border-y border-neutral-100">
+        <ul className="mt-2 divide-y divide-line">
           {incidents.items.slice(0, 10).map((i) => (
             <li key={i.id}>
               <Link to={`/incidents/${i.id}`} className="flex items-center gap-4 py-2 text-sm hover:bg-neutral-50">
-                <span className="inline-flex w-36 items-center gap-1.5">
+                <span className="inline-flex w-28 shrink-0 items-center gap-1.5 md:w-36">
                   <span aria-hidden="true" className={`size-2 rounded-full ${STATUS_DOT[i.status]}`} />
                   {STATUS_LABEL[i.status]}
                 </span>
@@ -130,19 +132,21 @@ export default function MonitorDetail() {
           ))}
         </ul>
       )}
+      </section>
 
-      <h2 className="mt-8 text-sm font-medium text-neutral-500">Recent checks</h2>
+      <section className="mt-5 rounded-2xl border border-line bg-white p-4 shadow-card md:p-5">
+      <h2 className="text-base font-semibold tracking-tight">Recent checks</h2>
       {checks.length === 0 ? (
         <p className="mt-2 text-sm text-neutral-500">No checks yet.</p>
       ) : (
         <div className="mt-2 overflow-x-auto">
           <table className="w-full text-left text-sm">
             <caption className="sr-only">Most recent checks, newest first</caption>
-            <thead className="text-xs text-neutral-500"><tr><th className="py-1.5 font-normal">When</th><th className="font-normal">Result</th><th className="font-normal">Detail</th><th className="text-right font-normal">Time</th></tr></thead>
-            <tbody className="divide-y divide-neutral-100">
+            <thead className="text-xs text-neutral-500"><tr><th className="py-2 font-medium">When</th><th className="font-medium">Result</th><th className="font-medium">Detail</th><th className="text-right font-medium">Time</th></tr></thead>
+            <tbody className="divide-y divide-line">
               {checks.slice(0, 20).map((c) => (
                 <tr key={c.id}>
-                  <td className="py-1.5 text-neutral-500" title={new Date(c.observed_at).toLocaleString()}>{ago(c.observed_at)}</td>
+                  <td className="py-2 text-neutral-500" title={new Date(c.observed_at).toLocaleString()}>{ago(c.observed_at)}</td>
                   <td className={c.outcome === 'down' ? 'text-red-700' : ''}>{c.outcome === 'up' ? 'Up' : c.outcome === 'down' ? 'Down' : 'Could not run'}</td>
                   <td className="text-neutral-500">{describe(c)}</td>
                   <td className="text-right tabular-nums">{c.outcome === 'unknown' ? '–' : `${c.total_ms} ms`}</td>
@@ -152,7 +156,8 @@ export default function MonitorDetail() {
           </table>
         </div>
       )}
-      <details className="mt-8 rounded-2xl border border-line bg-white shadow-card p-4">
+      </section>
+      <details className="mt-5 rounded-2xl border border-line bg-white shadow-card p-4">
         <summary className="cursor-pointer text-sm font-medium text-neutral-700">Maintenance{windows.length > 0 && ` · ${windows.length}`}</summary>
       <p className="mt-1 text-xs text-neutral-500">Time in a window is left out of uptime and downtime. It must start now or later and last at most 7 days.</p>
       {windows.length === 0 ? (
